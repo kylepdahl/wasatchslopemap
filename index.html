@@ -1,0 +1,1706 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backcountry Ski Map</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css">
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --panel: #ffffff;
+    --text: #17202a;
+    --muted: #5d6b7a;
+    --border: #dfe4ea;
+    --chip: #eef2f6;
+    --chip-on: #17202a;
+    --chip-on-text: #ffffff;
+    --accent: #1d4ed8;
+    --profile-fill: #c9d6e3;
+    --profile-line: #17202a;
+    --danger: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e1318;
+      --panel: #151c23;
+      --text: #e6edf3;
+      --muted: #93a1b0;
+      --border: #26313c;
+      --chip: #1f2a35;
+      --chip-on: #e6edf3;
+      --chip-on-text: #0e1318;
+      --accent: #6b9bff;
+      --profile-fill: #34465a;
+      --profile-line: #e6edf3;
+      --danger: #ff7a6b;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  #app { display: flex; height: 100vh; height: 100dvh; }
+  #map { flex: 1; min-width: 0; position: relative; }
+  #map.drawing .maplibregl-canvas-container.maplibregl-interactive { cursor: crosshair; }
+
+  #panel {
+    width: 360px; flex: none; overflow-y: auto;
+    background: var(--panel); border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+  }
+  .ph { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; }
+  .ph h1 { font-size: 17px; margin: 0; letter-spacing: -0.01em; }
+  .ph h1 span { color: var(--muted); font-weight: 500; }
+  #collapse { display: none; }
+  section { padding: 12px 16px; border-top: 1px solid var(--border); }
+  section h2 {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--muted); margin: 0 0 8px; font-weight: 600;
+  }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row + .row { margin-top: 8px; }
+  label.lbl { color: var(--muted); font-size: 12px; min-width: 62px; }
+
+  .seg { display: inline-flex; background: var(--chip); border-radius: 8px; padding: 2px; }
+  .seg button {
+    border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px;
+    padding: 5px 10px; border-radius: 6px; cursor: pointer;
+  }
+  .seg button.on { background: var(--chip-on); color: var(--chip-on-text); }
+
+  .btn {
+    border: 1px solid var(--border); background: var(--panel); color: var(--text);
+    font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; cursor: pointer; text-decoration: none;
+  }
+  .btn:hover { background: var(--chip); }
+  .btn:disabled { opacity: .45; cursor: default; background: var(--panel); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary.active { background: var(--danger); border-color: var(--danger); }
+
+  input[type=text], input[type=search] {
+    flex: 1; min-width: 0; font: inherit; font-size: 13px; color: var(--text);
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px;
+  }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  .searchwrap { position: relative; }
+  .sugg {
+    position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(0,0,0,.2); max-height: 360px; overflow-y: auto; padding: 4px;
+  }
+  .sugg .hd { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding: 7px 8px 3px; }
+  .sugg .it { padding: 6px 8px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .sugg .it.on, .sugg .it:hover { background: var(--chip); }
+  .sugg .it span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sugg .it small { color: var(--muted); white-space: nowrap; font-size: 11.5px; flex: none; }
+  .sugg .msg { padding: 8px; color: var(--muted); font-size: 12px; }
+
+  .legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 10px; margin-top: 10px; font-size: 12px; }
+  .legend div { display: flex; align-items: center; gap: 6px; }
+  .sw { width: 14px; height: 14px; border-radius: 3px; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+  .note { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+
+  select, input.num {
+    font: inherit; font-size: 13px; color: var(--text); background: var(--bg);
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px;
+  }
+  select { flex: 1; min-width: 0; }
+  input.num { width: 84px; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .fc-sum { margin: 10px 0 4px; font-size: 13px; }
+  .fc-sum .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 12px; margin-right: 6px; color: #111; }
+  .fc-sum .badge.dark { color: #fff; }
+  .fc-sum p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+  #rose { width: 100%; max-width: 260px; display: block; margin: 6px auto 0; color: var(--text); }
+  #rose polygon { cursor: pointer; stroke: rgba(0,0,0,.55); stroke-width: .8; }
+  #rose polygon:hover { stroke: var(--text); stroke-width: 2; }
+  #rose text { font-size: 11px; fill: currentColor; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+  .paint { display: flex; gap: 4px; margin: 8px 0; }
+  .paint button {
+    flex: 1; border: 2px solid transparent; border-radius: 6px; padding: 5px 0; font: inherit; font-size: 11px;
+    cursor: pointer; color: #111;
+  }
+  .paint button.dark { color: #fff; }
+  .paint button.on { border-color: var(--text); box-shadow: 0 0 0 1px var(--panel) inset; }
+  .fc-line { font-size: 12.5px; margin-top: 6px; }
+  .fc-line .sl { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; margin: 12px 0 4px; }
+  .stat b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 11px; }
+  .stat.warn b { color: var(--danger); }
+  #profile { width: 100%; height: 130px; display: block; margin-top: 8px; touch-action: none; }
+  #hoverInfo { font-size: 12px; color: var(--muted); min-height: 17px; font-variant-numeric: tabular-nums; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+
+  #saved { list-style: none; margin: 0; padding: 0; }
+  #saved li { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  #saved li:last-child { border-bottom: 0; }
+  #saved li .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  #saved li .nm small { color: var(--muted); margin-left: 6px; }
+  #saved .x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 0 4px; }
+  #saved .empty { color: var(--muted); font-size: 12px; }
+
+  footer { margin-top: auto; padding: 12px 16px 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11.5px; }
+  footer a { color: var(--accent); }
+
+  /* map overlays */
+  .vtx { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid #1d4ed8; box-shadow: 0 0 0 1px rgba(0,0,0,.3); cursor: grab; }
+  .vtx.start { background: #16a34a; border-color: #fff; }
+  .vtx.end { background: #dc2626; border-color: #fff; }
+  .hov { width: 12px; height: 12px; border-radius: 50%; background: #111; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.3); pointer-events: none; }
+  .tpop { font-size: 13px; line-height: 1.5; color: #17202a; }
+  .tpop b { font-variant-numeric: tabular-nums; }
+  .tpop .sl { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .tpop small { color: #667; }
+  .maplibregl-popup-content { border-radius: 10px; padding: 10px 26px 10px 12px; }
+  .viewbtn {
+    position: absolute; top: 10px; left: 50px; z-index: 2;
+    background: #fff; color: #17202a; border: 0; border-radius: 6px; padding: 6px 12px;
+    font: 600 13px/1 -apple-system, system-ui, sans-serif; box-shadow: 0 0 0 2px rgba(0,0,0,.1); cursor: pointer;
+  }
+  .viewbtn:hover { background: #f2f2f2; }
+  .viewbtn.wbsbtn { left: 100px; }
+  .viewbtn.on { background: #17202a; color: #fff; }
+  #wbs { display: none; flex: 1; min-width: 0; flex-direction: column; border-left: 1px solid var(--border); background: var(--bg); }
+  #wbs.open { display: flex; }
+  #wbs .wh { display: flex; align-items: center; gap: 10px; padding: 6px 10px; font-size: 12px; border-bottom: 1px solid var(--border); }
+  #wbs .wh b { font-size: 13px; }
+  #wbs .wh .sp { flex: 1; color: var(--muted); }
+  #wbs .wh a { color: inherit; }
+  #wbs .wh button { background: none; border: 0; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; padding: 0 4px; }
+  #wbs iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+
+  @media (max-width: 760px) {
+    #app { flex-direction: column; }
+    #panel { width: 100%; max-height: 48vh; border-left: 0; border-top: 1px solid var(--border); }
+    #panel.collapsed { max-height: 52px; overflow: hidden; }
+    #collapse { display: inline-block; }
+    #wbs { border-left: 0; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="map"><button id="viewBtn" class="viewbtn" title="Toggle 3D terrain">3D</button><button id="wbsBtn" class="viewbtn wbsbtn" title="Show the Wasatch Backcountry Skiing map side by side">WBS map</button></div>
+  <section id="wbs" aria-label="Wasatch Backcountry Skiing map">
+    <div class="wh"><b>Wasatch Backcountry Skiing</b><span class="sp" id="wbsNear">Live from wbskiing.com · © Steve Achelis</span><button id="wbsSync" title="Jump their map to the nearest named place to your map">↻</button><a href="https://wbskiing.com/desktop.php" target="_blank" rel="noopener">Open in tab ↗</a><button id="wbsClose" title="Close">×</button></div>
+    <iframe id="wbsFrame" title="Wasatch Backcountry Skiing map" referrerpolicy="no-referrer"></iframe>
+  </section>
+  <aside id="panel">
+    <div class="ph">
+      <h1>Backcountry Ski Map <span>beta</span></h1>
+      <button id="collapse" class="btn" aria-label="Toggle panel">▾</button>
+    </div>
+
+    <section>
+      <form id="searchForm" class="row searchwrap">
+        <input id="searchInput" type="search" placeholder="Ski zone, pass, peak or town…" autocomplete="off"
+               role="combobox" aria-autocomplete="list" aria-controls="sugg" aria-expanded="false">
+        <button class="btn" type="submit">Go</button>
+        <div id="sugg" class="sugg" role="listbox" hidden></div>
+      </form>
+    </section>
+
+    <section>
+      <h2>Map</h2>
+      <div class="row">
+        <label class="lbl">Base</label>
+        <div class="seg" id="baseSeg">
+          <button data-v="topo">Topo</button>
+          <button data-v="usgs">USGS</button>
+          <button data-v="sat">Satellite</button>
+        </div>
+      </div>
+      <div class="row">
+        <label class="lbl">Terrain</label>
+        <div class="seg" id="terrSeg">
+          <button data-v="off">Off</button>
+          <button data-v="slope">Slope</button>
+          <button data-v="aspect">Aspect</button>
+          <button data-v="danger">Danger</button>
+        </div>
+      </div>
+      <div class="row">
+        <label class="lbl">Opacity</label>
+        <input id="opacity" type="range" min="0.15" max="1" step="0.05">
+      </div>
+      <div class="row">
+        <label class="lbl">Hillshade</label>
+        <input id="hillshade" type="checkbox">
+      </div>
+      <div class="row">
+        <label class="lbl">Trailheads</label>
+        <input id="osmToggle" type="checkbox">
+        <span id="osmStatus" class="muted"></span>
+      </div>
+      <div class="row">
+        <label class="lbl">Approaches</label>
+        <input id="apprToggle" type="checkbox">
+        <span class="muted"><span style="display:inline-block;width:14px;height:3px;background:#ea580c;vertical-align:middle;border-radius:2px"></span> Timpanogos area</span>
+      </div>
+      <div class="row">
+        <label class="lbl">3D relief</label>
+        <input id="exag" type="range" min="1" max="2" step="0.1">
+        <span id="exagVal" class="muted" style="width:28px"></span>
+      </div>
+      <div id="legend" class="legend"></div>
+      <p id="legendNote" class="note"></p>
+      <p class="note">3D: right-drag or Ctrl-drag to tilt and rotate. Two-finger drag on touch screens.</p>
+    </section>
+
+    <section>
+      <h2>Avalanche forecast · Utah Avalanche Center</h2>
+      <div class="row">
+        <select id="zoneSel"><option>Loading zones…</option></select>
+        <a id="zoneLink" class="btn" target="_blank" rel="noopener">UAC forecast ↗</a>
+      </div>
+      <div id="zoneSummary" class="fc-sum"></div>
+      <svg id="rose" viewBox="0 0 220 214" role="img" aria-label="Danger rose"></svg>
+      <div class="paint" id="paint"></div>
+      <div class="row">
+        <button id="fillAll" class="btn">Fill all</button>
+        <button id="resetRose" class="btn">Reset to overall</button>
+      </div>
+      <div class="row">
+        <label class="lbl">Bands (ft)</label>
+        <input id="band0" type="number" step="100" class="num"> <span class="muted">to</span>
+        <input id="band1" type="number" step="100" class="num">
+      </div>
+      <p class="note" id="roseNote"></p>
+    </section>
+
+    <section>
+      <h2>Route</h2>
+      <div class="row">
+        <button id="drawBtn" class="btn primary">Draw route</button>
+        <button id="undoBtn" class="btn" title="Undo last point (Ctrl+Z)">Undo</button>
+        <button id="clearBtn" class="btn">Clear</button>
+        <button id="fitBtn" class="btn" title="Zoom to route">Fit</button>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="fc-line" id="routeDanger"></div>
+      <canvas id="profile"></canvas>
+      <div id="hoverInfo"></div>
+      <div class="row" style="margin-top:8px">
+        <input id="routeName" type="text" placeholder="Route name">
+        <button id="saveBtn" class="btn">Save</button>
+      </div>
+      <div class="row">
+        <button id="gpxOut" class="btn">Export GPX</button>
+        <button id="gpxIn" class="btn">Import GPX</button>
+        <input id="gpxFile" type="file" accept=".gpx,application/gpx+xml" hidden>
+      </div>
+      <p class="hint" id="routeHint"></p>
+    </section>
+
+    <section>
+      <h2>Saved routes</h2>
+      <ul id="saved"></ul>
+    </section>
+
+    <footer>
+      <div class="row" style="margin-bottom:8px">
+        <label class="lbl">Units</label>
+        <div class="seg" id="unitSeg">
+          <button data-v="imperial">ft / mi</button>
+          <button data-v="metric">m / km</button>
+        </div>
+      </div>
+      Slope shading is computed from a digital elevation model and can miss small features like cliffs, rollovers and terrain traps.
+      It does not replace an avalanche forecast or training. Check your local center via <a href="https://avalanche.org" target="_blank" rel="noopener">avalanche.org</a>.
+    </footer>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"></script>
+<script>
+(() => {
+'use strict';
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+const EARTH_C = 40075016.686;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('bcmap.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('bcmap.' + k, JSON.stringify(v)); } catch {} },
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+function dist(a, b) {
+  const p1 = a.lat * D2R, p2 = b.lat * D2R, dp = p2 - p1, dl = (b.lng - a.lng) * D2R;
+  const h = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return 2 * 6371008.8 * Math.asin(Math.sqrt(h));
+}
+// Douglas–Peucker simplification, tolerance in meters
+function simplify(pts, tol) {
+  if (pts.length < 3) return pts;
+  const k = Math.cos(pts[0].lat * D2R) * 6371000 * D2R;
+  const P = pts.map(p => [p.lng * k, p.lat * 6371000 * D2R]);
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    const [ax, ay] = P[a], dx = P[b][0] - ax, dy = P[b][1] - ay, L2 = dx * dx + dy * dy;
+    let md = 0, mi = -1;
+    for (let i = a + 1; i < b; i++) {
+      const t = L2 ? clamp(((P[i][0] - ax) * dx + (P[i][1] - ay) * dy) / L2, 0, 1) : 0;
+      const d = Math.hypot(P[i][0] - ax - t * dx, P[i][1] - ay - t * dy);
+      if (d > md) { md = d; mi = i; }
+    }
+    if (md > tol) { keep[mi] = 1; stack.push([a, mi], [mi, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+
+let units = LS.get('units', (navigator.language || '').toLowerCase() === 'en-us' ? 'imperial' : 'metric');
+const fmtElev = m => units === 'imperial' ? `${Math.round(m * 3.28084).toLocaleString()} ft` : `${Math.round(m).toLocaleString()} m`;
+const fmtDist = m => units === 'imperial' ? `${(m / 1609.344).toFixed(2)} mi` : `${(m / 1000).toFixed(2)} km`;
+const fmtShortDist = m => units === 'imperial'
+  ? (m < 1609 ? `${Math.round(m * 3.28084).toLocaleString()} ft` : fmtDist(m))
+  : (m < 1000 ? `${Math.round(m)} m` : fmtDist(m));
+
+/* ---------- slope / aspect palettes ---------- */
+const SLOPE_BANDS = [
+  { min: 0,  rgb: [255, 255, 255], label: 'Under 20°' },
+  { min: 20, rgb: [80, 190, 80],   label: '20–26°' },
+  { min: 27, rgb: [20, 100, 40],   label: '27–29°' },
+  { min: 30, rgb: [255, 150, 0],   label: '30–34°' },
+  { min: 35, rgb: [235, 45, 30],   label: '35–39°' },
+  { min: 40, rgb: [190, 0, 120],   label: '40–44°' },
+  { min: 45, rgb: [110, 35, 175],  label: '45–49°' },
+  { min: 50, rgb: [35, 35, 80],    label: '50°+' },
+];
+function slopeBand(s) {
+  for (let i = SLOPE_BANDS.length - 1; i >= 0; i--) if (s >= SLOPE_BANDS[i].min) return i;
+  return -1;
+}
+const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const ASPECT_RGB = [
+  [59, 111, 216], [54, 181, 209], [63, 191, 107], [166, 209, 59],
+  [242, 194, 48], [240, 138, 44], [224, 69, 58], [176, 79, 196],
+];
+const aspectIdx = deg => Math.round(deg / 45) % 8;
+const rgb = a => `rgb(${a[0]},${a[1]},${a[2]})`;
+
+/* ---------- avalanche forecast (UAC) ---------- */
+// North American avalanche danger scale colors
+const DANGER = [null,
+  { name: 'Low', rgb: [80, 184, 72] },
+  { name: 'Moderate', rgb: [255, 242, 0] },
+  { name: 'Considerable', rgb: [247, 148, 30] },
+  { name: 'High', rgb: [237, 28, 36] },
+  { name: 'Extreme', rgb: [35, 31, 32] },
+];
+const RINGS = ['Upper', 'Mid', 'Lower'];
+const FT = 0.3048;
+const DANGER_MIN_SLOPE = 30;
+const ZONES_URL = 'https://api.avalanche.org/v2/public/products/map-layer/UAC';
+let zones = [];   // {id, name, link, level, advice, polys: [[ring[[lng,lat]...], holes...]...], bbox}
+const roses = LS.get('roses', {});   // zoneId -> {levels: number[24], date: 'YYYY-MM-DD'}
+const bandsByZone = LS.get('bands', {});   // zoneId -> [lowerTopFt, upperBottomFt]
+const today = () => new Date().toLocaleDateString('en-CA');
+
+// levels[ring * 8 + aspect]; ring 0 = upper, 1 = mid, 2 = lower; aspect 0 = N, clockwise
+function zoneRose(z) {
+  const bands = bandsByZone[z.id] || [8000, 9500];
+  const r = roses[z.id];
+  if (r && r.date === today()) return { levels: r.levels, bands, source: 'manual' };
+  return { levels: Array(24).fill(z.level > 0 ? z.level : 0), bands, source: 'overall' };
+}
+function roseCell(rose, eleM, aspectDeg) {
+  const ft = eleM / FT;
+  const ring = ft >= rose.bands[1] ? 0 : ft >= rose.bands[0] ? 1 : 2;
+  return { ring, aspect: aspectIdx(aspectDeg), level: rose.levels[ring * 8 + aspectIdx(aspectDeg)] };
+}
+function inRing(x, y, ring) {
+  let ins = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins;
+  }
+  return ins;
+}
+function zoneAt(lat, lng) {
+  for (const z of zones) {
+    const b = z.bbox;
+    if (lng < b[0] || lng > b[2] || lat < b[1] || lat > b[3]) continue;
+    for (const p of z.polys) if (inRing(lng, lat, p[0]) && !p.slice(1).some(h => inRing(lng, lat, h))) return z;
+  }
+  return null;
+}
+// Rasterize zone polygons into a tile-sized mask (value = zone index + 1)
+function zoneMask(z, tx, ty) {
+  const n = 2 ** z, scale = 256 * n;
+  const w = tx / n * 360 - 180, e = (tx + 1) / n * 360 - 180;
+  const north = tileRowLat(z, ty), south = tileRowLat(z, ty + 1);
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  let any = false;
+  const P = (lng, lat) => {
+    const lr = lat * D2R;
+    return [(lng + 180) / 360 * scale - tx * 256, (1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2 * scale - ty * 256];
+  };
+  zones.forEach((zn, k) => {
+    const b = zn.bbox;
+    if (b[0] > e || b[2] < w || b[1] > north || b[3] < south) return;
+    any = true;
+    ctx.fillStyle = `rgb(${k + 1},0,0)`;
+    ctx.beginPath();
+    zn.polys.forEach(p => p.forEach(ring => ring.forEach((pt, i) => { const q = P(pt[0], pt[1]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); })));
+    ctx.fill('evenodd');
+  });
+  if (!any) return null;
+  const d = ctx.getImageData(0, 0, 256, 256).data;
+  const m = new Uint8Array(65536);
+  // getImageData returns un-premultiplied color, so red is the zone index even on antialiased edges
+  for (let i = 0; i < 65536; i++) if (d[i * 4 + 3] > 127) m[i] = d[i * 4];
+  return m;
+}
+
+/* ---------- elevation tiles (AWS Terrain Tiles, Terrarium encoding) ---------- */
+const DEM_TPL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+const demCache = new Map();
+function loadDem(z, x, y) {
+  const n = 2 ** z;
+  x = ((x % n) + n) % n;
+  const key = `${z}/${x}/${y}`;
+  if (demCache.has(key)) return demCache.get(key);
+  const p = new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, 256, 256).data;
+      const e = new Float32Array(65536);
+      for (let i = 0; i < 65536; i++) e[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
+      resolve(e);
+    };
+    img.onerror = () => reject(new Error('DEM tile failed: ' + key));
+    img.src = DEM_TPL.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+  });
+  demCache.set(key, p);
+  p.catch(() => demCache.delete(key));
+  if (demCache.size > 500) demCache.delete(demCache.keys().next().value);
+  return p;
+}
+const tileRowLat = (z, yf) => Math.atan(Math.sinh(Math.PI - 2 * Math.PI * yf / 2 ** z)) * R2D;
+
+// gradient at pixel (r,c): returns [dz/deast, dz/dsouth]
+function gradient(e, r, c, px) {
+  const cl = c > 0 ? c - 1 : 0, cr = c < 255 ? c + 1 : 255;
+  const ru = r > 0 ? r - 1 : 0, rd = r < 255 ? r + 1 : 255;
+  return [
+    (e[r * 256 + cr] - e[r * 256 + cl]) / ((cr - cl) * px),
+    (e[rd * 256 + c] - e[ru * 256 + c]) / ((rd - ru) * px),
+  ];
+}
+const slopeOf = g => Math.atan(Math.hypot(g[0], g[1])) * R2D;
+// direction the slope faces (downhill), degrees clockwise from north
+const aspectOf = g => (Math.atan2(-g[0], g[1]) * R2D + 360) % 360;
+
+function paintTile(canvas, e, z, tx, ty, mode) {
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(256, 256);
+  const d = img.data;
+  let mask = null, zr = null;
+  if (mode === 'danger') {
+    mask = zoneMask(z, tx, ty);
+    if (!mask) return;
+    zr = zones.map(zoneRose);
+  }
+  for (let r = 0; r < 256; r++) {
+    const lat = tileRowLat(z, ty + (r + 0.5) / 256);
+    const px = EARTH_C * Math.cos(lat * D2R) / (256 * 2 ** z);
+    for (let c = 0; c < 256; c++) {
+      const g = gradient(e, r, c, px);
+      const s = slopeOf(g);
+      let col = null;
+      if (mode === 'slope') {
+        const b = slopeBand(s);
+        if (b >= 0) col = SLOPE_BANDS[b].rgb;
+      } else if (mode === 'danger') {
+        const k = mask[r * 256 + c];
+        if (k && zr[k - 1] && s >= DANGER_MIN_SLOPE) {
+          const lvl = roseCell(zr[k - 1], e[r * 256 + c], aspectOf(g)).level;
+          if (lvl > 0) col = DANGER[lvl].rgb;
+        }
+      } else if (s >= 15) {
+        col = ASPECT_RGB[aspectIdx(aspectOf(g))];
+      }
+      if (col) {
+        const i = (r * 256 + c) * 4;
+        d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+// Overlay tiles are generated in the browser and served to MapLibre through a custom protocol
+maplibregl.addProtocol('bcterrain', async params => {
+  const m = params.url.match(/^bcterrain:\/\/(\w+)\/(\d+)\/(\d+)\/(\d+)/);
+  const [, mode, z, x, y] = m;
+  const e = await loadDem(+z, +x, +y);
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  paintTile(c, e, +z, +x, +y, mode);
+  const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+  return { data: await blob.arrayBuffer() };
+});
+
+// Elevation / slope / aspect at a point, from z14 DEM (~5–9 m/px at mid-latitudes)
+const QZ = 14;
+async function terrainAt(lat, lng) {
+  const n = 2 ** QZ, lr = lat * D2R;
+  const xf = (lng + 180) / 360 * n;
+  const yf = (1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2 * n;
+  const tx = Math.floor(xf), ty = Math.floor(yf);
+  const e = await loadDem(QZ, tx, ty);
+  const fx = (xf - tx) * 256 - 0.5, fy = (yf - ty) * 256 - 0.5;
+  const c0 = clamp(Math.floor(fx), 0, 255), r0 = clamp(Math.floor(fy), 0, 255);
+  const c1 = Math.min(c0 + 1, 255), r1 = Math.min(r0 + 1, 255);
+  const ax = clamp(fx - c0, 0, 1), ay = clamp(fy - r0, 0, 1);
+  const ele = lerp(lerp(e[r0 * 256 + c0], e[r0 * 256 + c1], ax), lerp(e[r1 * 256 + c0], e[r1 * 256 + c1], ax), ay);
+  const px = EARTH_C * Math.cos(lr) / (256 * n);
+  const g = gradient(e, clamp(Math.round(fy), 0, 255), clamp(Math.round(fx), 0, 255), px);
+  return { ele, slope: slopeOf(g), aspect: aspectOf(g) };
+}
+
+/* ---------- map ---------- */
+const state = {
+  base: LS.get('base', 'topo'),
+  terr: LS.get('terr', 'slope'),
+  opacity: LS.get('opacity', 0.55),
+  hill: LS.get('hill', false),
+  is3d: LS.get('3d', true),
+  exag: LS.get('exag', 1.3),
+};
+// MapLibre zoom is one level lower than Leaflet's for the same scale
+const view = LS.get('view3', { lat: 40.578, lng: -111.66, z: 12.4, pitch: 60, bearing: -20 }); // Little Cottonwood Canyon, UT
+let overlayVersion = 0;
+const overlayUrl = () => `bcterrain://${state.terr === 'off' ? 'slope' : state.terr}/{z}/{x}/{y}?v=${overlayVersion}`;
+const vis = on => on ? 'visible' : 'none';
+const EMPTY = { type: 'FeatureCollection', features: [] };
+
+const map = new maplibregl.Map({
+  container: 'map',
+  center: [view.lng, view.lat],
+  zoom: view.z,
+  pitch: state.is3d ? view.pitch : 0,
+  bearing: state.is3d ? view.bearing : 0,
+  maxPitch: 80,
+  maxZoom: 18,
+  attributionControl: { compact: true },
+  style: {
+    version: 8,
+    sources: {
+      topo: { type: 'raster', tileSize: 256, maxzoom: 17,
+        tiles: ['a', 'b', 'c'].map(s => `https://${s}.tile.opentopomap.org/{z}/{x}/{y}.png`),
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, SRTM | &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)' },
+      usgs: { type: 'raster', tileSize: 256, maxzoom: 16,
+        tiles: ['https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}'],
+        attribution: 'USGS The National Map' },
+      sat: { type: 'raster', tileSize: 256, maxzoom: 18,
+        tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+        attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' },
+      dem: { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 15, tiles: [DEM_TPL],
+        attribution: 'Elevation: <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>' },
+      demHs: { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 15, tiles: [DEM_TPL] },
+      overlay: { type: 'raster', tileSize: 256, maxzoom: 15, tiles: [overlayUrl()] },
+      zones: { type: 'geojson', data: EMPTY },
+      osm: { type: 'geojson', data: EMPTY, attribution: 'Trailheads &amp; ski routes &copy; OpenStreetMap contributors' },
+      appr: { type: 'geojson', data: EMPTY, attribution: 'Approaches &copy; OpenStreetMap contributors (ODbL)' },
+      route: { type: 'geojson', data: EMPTY },
+    },
+    layers: [
+      { id: 'bg', type: 'background', paint: { 'background-color': '#dfe5ea' } },
+      { id: 'topo', type: 'raster', source: 'topo', layout: { visibility: vis(state.base === 'topo') } },
+      { id: 'usgs', type: 'raster', source: 'usgs', layout: { visibility: vis(state.base === 'usgs') } },
+      { id: 'sat', type: 'raster', source: 'sat', layout: { visibility: vis(state.base === 'sat') } },
+      { id: 'hillshade', type: 'hillshade', source: 'demHs', layout: { visibility: vis(state.hill) },
+        paint: { 'hillshade-exaggeration': 0.45, 'hillshade-shadow-color': '#2b3440', 'hillshade-highlight-color': '#ffffff' } },
+      { id: 'overlay', type: 'raster', source: 'overlay', minzoom: 8, layout: { visibility: vis(state.terr !== 'off') },
+        paint: { 'raster-opacity': state.opacity, 'raster-fade-duration': 0 } },
+      { id: 'zones', type: 'line', source: 'zones', layout: { visibility: vis(state.terr === 'danger') },
+        paint: { 'line-color': ['get', 'color'], 'line-width': 2.5, 'line-dasharray': [3, 2], 'line-opacity': 0.9 } },
+      { id: 'osm-routes-halo', type: 'line', source: 'osm', filter: ['==', ['geometry-type'], 'LineString'],
+        layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.7 } },
+      { id: 'osm-routes', type: 'line', source: 'osm', filter: ['==', ['geometry-type'], 'LineString'],
+        layout: { 'line-join': 'round' }, paint: { 'line-color': '#7c3aed', 'line-width': 3, 'line-dasharray': [2, 1.2] } },
+      { id: 'osm-th', type: 'circle', source: 'osm', filter: ['==', ['geometry-type'], 'Point'],
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 4, 14, 7], 'circle-color': '#0f766e',
+                 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } },
+      { id: 'appr-halo', type: 'line', source: 'appr', filter: ['==', ['get', 'kind'], 'approach'],
+        layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.8 } },
+      { id: 'appr-line', type: 'line', source: 'appr', filter: ['==', ['get', 'kind'], 'approach'],
+        layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ea580c', 'line-width': 3.5 } },
+      { id: 'appr-th', type: 'circle', source: 'appr', filter: ['==', ['get', 'kind'], 'trailhead'],
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5, 14, 8], 'circle-color': '#9a3412',
+                 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 } },
+      { id: 'route-halo', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.85 } },
+      { id: 'route-line', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#1d4ed8', 'line-width': 4 } },
+    ],
+    sky: {
+      'sky-color': '#8fb8e8', 'horizon-color': '#e4edf5', 'fog-color': '#f2f5f8',
+      'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.9, 'atmosphere-blend': 0.6,
+    },
+    terrain: state.is3d ? { source: 'dem', exaggeration: state.exag } : undefined,
+  },
+});
+window.bcmap = map;   // handy for debugging in the browser console
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-left');
+map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false }), 'top-left');
+const scaleCtl = new maplibregl.ScaleControl({ unit: units, maxWidth: 120 });
+map.addControl(scaleCtl, 'bottom-left');
+
+map.on('moveend', () => {
+  const c = map.getCenter();
+  LS.set('view3', { lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), z: +map.getZoom().toFixed(2),
+    pitch: Math.round(map.getPitch()), bearing: Math.round(map.getBearing()) });
+});
+
+function segInit(el, value, onPick) {
+  const set = v => el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  set(value);
+  el.addEventListener('click', ev => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    set(b.dataset.v);
+    onPick(b.dataset.v);
+  });
+}
+
+function refreshOverlay() {
+  overlayVersion++;
+  const src = map.getSource('overlay');
+  if (src && src.setTiles) src.setTiles([overlayUrl()]);
+}
+function applyBase() {
+  ['topo', 'usgs', 'sat'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(id === state.base)));
+  LS.set('base', state.base);
+}
+function applyTerrain() {
+  map.setLayoutProperty('overlay', 'visibility', vis(state.terr !== 'off'));
+  map.setLayoutProperty('zones', 'visibility', vis(state.terr === 'danger'));
+  if (state.terr !== 'off') refreshOverlay();
+  LS.set('terr', state.terr);
+  renderLegend();
+}
+function apply3d(animate = true) {
+  map.setTerrain(state.is3d ? { source: 'dem', exaggeration: state.exag } : null);
+  if (animate) map.easeTo(state.is3d ? { pitch: 60, duration: 900 } : { pitch: 0, bearing: 0, duration: 700 });
+  $('#viewBtn').textContent = state.is3d ? '2D' : '3D';
+  $('#viewBtn').title = state.is3d ? 'Switch to flat 2D map' : 'Switch to 3D terrain';
+  LS.set('3d', state.is3d);
+}
+
+function renderLegend() {
+  const lg = $('#legend'), note = $('#legendNote');
+  if (state.terr === 'slope') {
+    lg.innerHTML = SLOPE_BANDS.map(b => `<div><span class="sw" style="background:${rgb(b.rgb)}"></span>${b.label}</div>`).join('');
+    note.textContent = 'Most avalanches start on 30–45° slopes. Shading is most accurate when zoomed in close.';
+  } else if (state.terr === 'danger') {
+    lg.innerHTML = DANGER.slice(1).map(dg => `<div><span class="sw" style="background:${rgb(dg.rgb)}"></span>${dg.name}</div>`).join('');
+    note.textContent = `Slopes ${DANGER_MIN_SLOPE}° and steeper inside UAC zones, coloured by the danger rose for their aspect and elevation. Runouts below steep slopes are also exposed.`;
+  } else if (state.terr === 'aspect') {
+    lg.innerHTML = ASPECTS.map((a, i) => `<div><span class="sw" style="background:${rgb(ASPECT_RGB[i])}"></span>${a}</div>`).join('');
+    note.textContent = 'Direction the slope faces. Only slopes 15° and steeper are shaded.';
+  } else { lg.innerHTML = ''; note.textContent = ''; }
+  if (state.terr !== 'off' && map.getZoom() < 8) note.textContent = 'Zoom in to see terrain shading.';
+}
+map.on('zoomend', renderLegend);
+
+/* ---------- OpenStreetMap trailheads & ski-tour routes (Overpass API) ---------- */
+let osmOn = LS.get('osm', true);
+let osmGeo = EMPTY, osmBoxLoaded = null, osmTimer = null, osmBusy = false;
+const OSM_KIND = { trailhead: 'Trailhead', parking: 'Trailhead parking', skitour: 'Ski-tour route' };
+function osmPlaces() {
+  return osmGeo.features.filter(f => f.properties.name).map(f => {
+    const g = f.geometry, pt = g.type === 'Point' ? g.coordinates : g.coordinates[Math.floor(g.coordinates.length / 2)];
+    return { type: g.type === 'Point' ? 'trailhead' : 'osmtour', name: f.properties.name, region: 'OpenStreetMap',
+      lat: pt[1], lng: pt[0], osm: true, nw: words(f.properties.name), rw: words('trailhead osm'), kw: [], n: norm(f.properties.name) };
+  });
+}
+function osmStatus(t) { $('#osmStatus').textContent = t; }
+function viewBox() {
+  // In tilted 3D the visible bounds reach the horizon, so cap the query area around the center.
+  const c = map.getCenter(), b = map.getBounds(), H = 0.3, W = 0.4;
+  return [Math.max(b.getSouth(), c.lat - H), Math.max(b.getWest(), c.lng - W), Math.min(b.getNorth(), c.lat + H), Math.min(b.getEast(), c.lng + W)];
+}
+const boxInside = (a, b) => a && b[0] >= a[0] && b[1] >= a[1] && b[2] <= a[2] && b[3] <= a[3];
+function scheduleOsm() { clearTimeout(osmTimer); osmTimer = setTimeout(loadOsm, 900); }
+async function loadOsm() {
+  if (!osmOn) return;
+  if (map.getZoom() < 10) { osmStatus('Zoom in to load'); return; }
+  const vb = viewBox();
+  if (boxInside(osmBoxLoaded, vb) || osmBusy) return;
+  const ph = (vb[2] - vb[0]) * 0.25, pw = (vb[3] - vb[1]) * 0.25;
+  const box = [vb[0] - ph, vb[1] - pw, vb[2] + ph, vb[3] + pw];
+  const bb = box.map(v => v.toFixed(4)).join(',');
+  const q = `[out:json][timeout:25];(node["highway"="trailhead"](${bb});nwr["amenity"="parking"]["name"~"sno.?park|trail.?head",i](${bb});way["piste:type"="skitour"](${bb});relation["piste:type"="skitour"](${bb}););out geom;`;
+  osmBusy = true;
+  osmStatus('Loading…');
+  try {
+    const j = await fetchOverpass(q);
+    const feats = [];
+    for (const el of j.elements) {
+      const t = el.tags || {}, name = t.name || '';
+      if (t['piste:type'] === 'skitour') {
+        const lines = el.type === 'way' ? [el.geometry] : (el.members || []).filter(m => m.geometry).map(m => m.geometry);
+        lines.forEach(gm => gm && gm.length > 1 && feats.push({ type: 'Feature', properties: { name: name || t['piste:name'] || '', kind: 'skitour' },
+          geometry: { type: 'LineString', coordinates: gm.map(p => [p.lon, p.lat]) } }));
+      } else {
+        let lon = el.lon, lat = el.lat;
+        if (el.type !== 'node' && el.geometry && el.geometry.length) {
+          lon = el.geometry.reduce((s, p) => s + p.lon, 0) / el.geometry.length;
+          lat = el.geometry.reduce((s, p) => s + p.lat, 0) / el.geometry.length;
+        } else if (el.type !== 'node' && el.bounds) { lon = (el.bounds.minlon + el.bounds.maxlon) / 2; lat = (el.bounds.minlat + el.bounds.maxlat) / 2; }
+        if (lon == null) continue;
+        feats.push({ type: 'Feature', properties: { name, kind: t.highway === 'trailhead' ? 'trailhead' : 'parking' }, geometry: { type: 'Point', coordinates: [lon, lat] } });
+      }
+    }
+    osmGeo = { type: 'FeatureCollection', features: feats };
+    map.getSource('osm').setData(osmGeo);
+    osmBoxLoaded = box;
+    const nTh = feats.filter(f => f.geometry.type === 'Point').length, nRt = feats.length - nTh;
+    osmStatus(`${nTh} trailhead${nTh === 1 ? '' : 's'}, ${nRt} ski route${nRt === 1 ? '' : 's'} nearby`);
+  } catch { osmStatus('OpenStreetMap servers busy. Pan the map to try again.'); osmBoxLoaded = null; }
+  finally { osmBusy = false; }
+}
+// Public Overpass servers get overloaded; time out, alternate servers and back off between tries.
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+async function fetchOverpass(q) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 25000);
+    try {
+      const r = await fetch(OVERPASS[attempt % OVERPASS.length], { method: 'POST', body: new URLSearchParams({ data: q }), signal: ac.signal });
+      if (r.ok) return await r.json();
+    } catch {} finally { clearTimeout(timer); }
+    if (attempt < 2) {
+      const wait = 4 * 2 ** attempt;
+      osmStatus(`OpenStreetMap busy, retrying in ${wait}s…`);
+      await new Promise(res => setTimeout(res, wait * 1000));
+    }
+  }
+  throw new Error('overpass unavailable');
+}
+function applyOsm() {
+  ['osm-th', 'osm-routes', 'osm-routes-halo'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(osmOn)));
+  LS.set('osm', osmOn);
+  if (osmOn) loadOsm(); else osmStatus('');
+}
+map.on('moveend', () => osmOn && scheduleOsm());
+
+/* ---------- search ---------- */
+// Built-in gazetteer of common western US / Canada backcountry zones, passes and tours.
+// Locations are approximate (good for flying the map there), not navigation points.
+const GZ = [];
+const addGz = (type, rows) => rows.forEach(([name, region, lat, lng, ap, k]) => GZ.push({ type, name, region, lat, lng, ap, k }));
+addGz('zone', [
+  ['Little Cottonwood Canyon', 'Wasatch · Utah', 40.575, -111.70, null, 'lcc'],
+  ['Big Cottonwood Canyon', 'Wasatch · Utah', 40.625, -111.66, null, 'bcc'],
+  ['Alta', 'Wasatch · Utah', 40.588, -111.638],
+  ['Brighton', 'Wasatch · Utah', 40.598, -111.583],
+  ['Snowbird', 'Wasatch · Utah', 40.581, -111.657],
+  ['Millcreek Canyon', 'Wasatch · Utah', 40.69, -111.67, null, 'mill creek'],
+  ['Park City ridgeline', 'Wasatch · Utah', 40.62, -111.55, null, 'pc'],
+  ['Provo Canyon & Timpanogos', 'Wasatch · Utah', 40.39, -111.62, null, 'sundance provo'],
+  ['Ogden backcountry', 'Wasatch · Utah', 41.25, -111.88, null, 'snowbasin ben lomond'],
+  ['Logan Canyon & Tony Grove', 'Bear River Range · Utah', 41.89, -111.64, null, 'logan'],
+  ['Uinta Mountains (Mirror Lake Hwy)', 'Uintas · Utah', 40.70, -110.88, null, 'uintas bald mountain'],
+  ['La Sal Mountains', 'Moab · Utah', 38.44, -109.24, null, 'la sals'],
+  ['Rocky Mountain National Park', 'Front Range · Colorado', 40.33, -105.68, null, 'rmnp'],
+  ['Silverton', 'San Juans · Colorado', 37.812, -107.665],
+  ['Ouray', 'San Juans · Colorado', 38.022, -107.671],
+  ['Telluride', 'San Juans · Colorado', 37.937, -107.812],
+  ['Crested Butte', 'Elk Mountains · Colorado', 38.87, -106.99, null, 'cb'],
+  ['Aspen', 'Elk Mountains · Colorado', 39.19, -106.82],
+  ['Grand Teton National Park', 'Tetons · Wyoming', 43.74, -110.80, null, 'gtnp jackson'],
+  ['Jackson Hole', 'Tetons · Wyoming', 43.59, -110.83, null, 'jh'],
+  ['Bridger Range', 'Bozeman · Montana', 45.82, -110.90, null, 'bridger bowl'],
+  ['Hyalite Canyon', 'Bozeman · Montana', 45.48, -110.98],
+  ['Big Sky', 'Madison Range · Montana', 45.28, -111.40],
+  ['Cooke City', 'Beartooths · Montana', 45.02, -109.93],
+  ['Beartooth Highway', 'Beartooths · Montana', 44.97, -109.47, null, 'beartooth pass'],
+  ['Sun Valley & Ketchum', 'Smoky Mountains · Idaho', 43.68, -114.36],
+  ['Sawtooths (Stanley)', 'Sawtooths · Idaho', 44.22, -114.94, null, 'sawtooth'],
+  ['Teton Valley & Grand Targhee', 'Tetons · Idaho', 43.787, -110.958, null, 'targhee driggs'],
+  ['Bogus Basin', 'Boise · Idaho', 43.765, -116.101],
+  ['Mount Baker Ski Area (Heather Meadows)', 'North Cascades · Washington', 48.857, -121.668, null, 'mt baker'],
+  ['Crystal Mountain', 'Cascades · Washington', 46.935, -121.475],
+  ['Paradise (Mount Rainier)', 'Cascades · Washington', 46.786, -121.736, null, 'mt rainier'],
+  ['Mount St. Helens', 'Cascades · Washington', 46.19, -122.19, null, 'mt st helens'],
+  ['Mount Adams', 'Cascades · Washington', 46.20, -121.49, null, 'mt adams'],
+  ['Mount Hood', 'Cascades · Oregon', 45.37, -121.70, null, 'mt hood timberline'],
+  ['Mount Bachelor & Tumalo', 'Cascades · Oregon', 44.0, -121.67, null, 'bend mt bachelor'],
+  ['Three Sisters', 'Cascades · Oregon', 44.12, -121.77],
+  ['Crater Lake', 'Cascades · Oregon', 42.94, -122.10],
+  ['Wallowa Mountains', 'Wallowas · Oregon', 45.22, -117.30, null, 'wallowas'],
+  ['Mammoth Lakes', 'Eastern Sierra · California', 37.648, -118.972, null, 'mammoth'],
+  ['June Lake', 'Eastern Sierra · California', 37.78, -119.07],
+  ['Rock Creek', 'Eastern Sierra · California', 37.46, -118.74],
+  ['Bishop Creek', 'Eastern Sierra · California', 37.21, -118.60, null, 'bishop sabrina'],
+  ['Mount Shasta', 'Cascades · California', 41.409, -122.194, null, 'mt shasta'],
+  ['Lassen Volcanic National Park', 'Cascades · California', 40.49, -121.50, null, 'lassen'],
+  ['Badger Pass (Yosemite)', 'Sierra Nevada · California', 37.662, -119.663, null, 'yosemite'],
+  ['Ruby Mountains (Lamoille Canyon)', 'Rubies · Nevada', 40.60, -115.40, null, 'rubies'],
+  ['Taos Ski Valley', 'Sangre de Cristo · New Mexico', 36.58, -105.44, null, 'taos'],
+  ['Santa Fe Ski Basin', 'Sangre de Cristo · New Mexico', 35.796, -105.804],
+  ['San Francisco Peaks', 'Flagstaff · Arizona', 35.346, -111.678, null, 'snowbowl humphreys'],
+  ['Turnagain Pass', 'Chugach · Alaska', 60.78, -149.18],
+  ['Hatcher Pass', 'Talkeetnas · Alaska', 61.775, -149.28],
+  ['Thompson Pass (Valdez)', 'Chugach · Alaska', 61.13, -145.74, null, 'valdez'],
+  ['Girdwood', 'Chugach · Alaska', 60.96, -149.12],
+  ['Haines', 'Coast Mountains · Alaska', 59.24, -135.44],
+  ['Revelstoke', 'Selkirks · British Columbia', 50.998, -118.196, null, 'revy'],
+  ['Whitewater (Nelson)', 'Selkirks · British Columbia', 49.443, -117.146, null, 'nelson'],
+  ['Kokanee Glacier', 'Selkirks · British Columbia', 49.75, -117.14],
+  ['Rossland (Red Mountain)', 'Monashees · British Columbia', 49.10, -117.82],
+  ['Whistler', 'Coast Mountains · British Columbia', 50.116, -122.957],
+  ['Duffey Lake Road', 'Coast Mountains · British Columbia', 50.37, -122.40, null, 'duffey hwy 99'],
+  ['Golden & Kicking Horse', 'Purcells · British Columbia', 51.297, -117.048, null, 'golden'],
+  ['Fernie', 'Lizard Range · British Columbia', 49.462, -115.088],
+  ['Valemount', 'Cariboos · British Columbia', 52.83, -119.26],
+  ['Mount Seymour', 'North Shore · British Columbia', 49.367, -122.948, null, 'mt seymour vancouver'],
+  ['Mount Washington', 'Vancouver Island · British Columbia', 49.74, -125.30, null, 'mt washington'],
+  ['Banff', 'Canadian Rockies · Alberta', 51.178, -115.572],
+  ['Lake Louise', 'Canadian Rockies · Alberta', 51.425, -116.177],
+  ['Sunshine Village', 'Canadian Rockies · Alberta', 51.115, -115.763],
+  ['Kananaskis', 'Canadian Rockies · Alberta', 50.75, -115.20, null, 'k country'],
+  ['Jasper', 'Canadian Rockies · Alberta', 52.873, -118.081],
+  ['Columbia Icefield', 'Canadian Rockies · Alberta', 52.22, -117.22, null, 'icefields'],
+]);
+addGz('pass', [
+  ['Berthoud Pass', 'Front Range · Colorado', 39.798, -105.777],
+  ['Loveland Pass', 'Front Range · Colorado', 39.663, -105.879],
+  ['Vail Pass', 'Gore Range · Colorado', 39.531, -106.217],
+  ['Cameron Pass', 'Never Summer · Colorado', 40.520, -105.892],
+  ['Jones Pass', 'Front Range · Colorado', 39.77, -105.90],
+  ['Guanella Pass', 'Front Range · Colorado', 39.596, -105.711],
+  ['Hoosier Pass', 'Tenmile · Colorado', 39.361, -106.062],
+  ['Fremont Pass', 'Tenmile · Colorado', 39.367, -106.187],
+  ['Independence Pass', 'Sawatch · Colorado', 39.108, -106.564],
+  ['Monarch Pass', 'Sawatch · Colorado', 38.497, -106.325],
+  ['Kebler Pass', 'Elk Mountains · Colorado', 38.849, -107.100],
+  ['Red Mountain Pass', 'San Juans · Colorado', 37.898, -107.712],
+  ['Lizard Head Pass', 'San Juans · Colorado', 37.812, -107.908],
+  ['Wolf Creek Pass', 'San Juans · Colorado', 37.483, -106.802],
+  ['Rabbit Ears Pass', 'Park Range · Colorado', 40.384, -106.612],
+  ['Buffalo Pass', 'Park Range · Colorado', 40.546, -106.683, null, 'steamboat'],
+  ['Teton Pass', 'Tetons · Wyoming', 43.497, -110.955],
+  ['Togwotee Pass', 'Absarokas · Wyoming', 43.755, -110.068],
+  ['Snowy Range Pass', 'Medicine Bow · Wyoming', 41.335, -106.28, null, 'snowy range'],
+  ['Lolo Pass', 'Bitterroots · Montana', 46.635, -114.580],
+  ['Marias Pass', 'Glacier · Montana', 48.318, -113.351],
+  ['Lookout Pass', 'Bitterroots · Idaho', 47.456, -115.70],
+  ['Galena Summit', 'Smoky Mountains · Idaho', 43.873, -114.713],
+  ['Snoqualmie Pass', 'Cascades · Washington', 47.424, -121.413, null, 'alpental'],
+  ['Stevens Pass', 'Cascades · Washington', 47.746, -121.086],
+  ['Chinook Pass', 'Cascades · Washington', 46.872, -121.516],
+  ['White Pass', 'Cascades · Washington', 46.638, -121.391],
+  ['Washington Pass', 'North Cascades · Washington', 48.525, -120.655],
+  ['Blewett Pass', 'Cascades · Washington', 47.335, -120.579],
+  ['Santiam Pass', 'Cascades · Oregon', 44.425, -121.86, null, 'hoodoo'],
+  ['Carson Pass', 'Tahoe · California', 38.695, -119.989],
+  ['Donner Summit', 'Tahoe · California', 39.316, -120.332, null, 'donner pass'],
+  ['Echo Summit', 'Tahoe · California', 38.812, -120.032],
+  ['Mount Rose Highway (Tahoe Meadows)', 'Tahoe · Nevada', 39.30, -119.91, null, 'mt rose'],
+  ['Sonora Pass', 'Sierra Nevada · California', 38.328, -119.636],
+  ['Ebbetts Pass', 'Sierra Nevada · California', 38.544, -119.814],
+  ['Tioga Pass', 'Sierra Nevada · California', 37.911, -119.258],
+  ['Rogers Pass', 'Selkirks · British Columbia', 51.301, -117.520],
+  ['Kootenay Pass', 'Selkirks · British Columbia', 49.058, -117.040],
+  ['Coquihalla Summit', 'Cascades · British Columbia', 49.60, -121.07, null, 'coq'],
+  ['Bow Summit', 'Canadian Rockies · Alberta', 51.716, -116.500, null, 'peyto'],
+  ['Highwood Pass', 'Canadian Rockies · Alberta', 50.59, -114.985],
+  ['White Pass', 'Coast Mountains · British Columbia/Alaska', 59.62, -135.13, null, 'skagway fraser'],
+]);
+addGz('tour', [
+  ['Mount Superior', 'Wasatch · Utah', 40.598, -111.659, 'From the Little Cottonwood Canyon road below the south face'],
+  ['Cardiff Fork & Cardiac Ridge', 'Wasatch · Utah', 40.615, -111.655, 'Mill D / Donut Falls trailhead, Big Cottonwood Canyon'],
+  ['Days Fork', 'Wasatch · Utah', 40.625, -111.62, 'Spruces / Days Fork trailhead, Big Cottonwood Canyon'],
+  ['Mineral Fork', 'Wasatch · Utah', 40.63, -111.70, 'Mineral Fork trailhead, Big Cottonwood Canyon'],
+  ['Broads Fork', 'Wasatch · Utah', 40.61, -111.72, 'Lake Blanche (Mill B South) trailhead, Big Cottonwood Canyon'],
+  ['Butler Fork & Gobblers Knob', 'Wasatch · Utah', 40.655, -111.67, 'Butler Fork trailhead, Big Cottonwood Canyon'],
+  ['White Pine', 'Wasatch · Utah', 40.555, -111.68, 'White Pine trailhead, Little Cottonwood Canyon'],
+  ['Red Pine & Pfeifferhorn', 'Wasatch · Utah', 40.53, -111.70, 'White Pine trailhead, then the Red Pine trail', 'pfeif'],
+  ['Maybird Gulch', 'Wasatch · Utah', 40.54, -111.70, 'White Pine trailhead, then the Red Pine trail'],
+  ['Grizzly Gulch', 'Wasatch · Utah', 40.595, -111.62, 'From Alta, top of the Little Cottonwood road'],
+  ['Silver Fork', 'Wasatch · Utah', 40.61, -111.60, 'Silver Fork, near Solitude in Big Cottonwood Canyon'],
+  ['Wolverine Cirque & Tuscarora', 'Wasatch · Utah', 40.59, -111.605, 'From Brighton, top of the Big Cottonwood road'],
+  ['Mount Timpanogos & Timp Glacier', 'Timpanogos · Utah', 40.3908, -111.6461, 'Aspen Grove trailhead, Mount Timpanogos Trail through Primrose Cirque to Emerald Lake', 'timp emerald lake'],
+  ['Primrose Cirque & Roberts Horn', 'Timpanogos · Utah', 40.3996, -111.6374, 'Aspen Grove trailhead, Mount Timpanogos Trail', 'timp'],
+  ['North Timpanogos', 'Timpanogos · Utah', 40.4164, -111.6684, 'Timpooneke trailhead, Timpooneke Trail, then North Timpanogos Ridge Trail (winter gate adds road skinning)', 'timp north timp'],
+  ['Timpanogos Basin & Bomber Peak', 'Timpanogos · Utah', 40.4042, -111.6576, 'Timpooneke trailhead, Timpooneke Trail (winter gate adds road skinning)', 'timp'],
+  ['Big Provo Cirque & South Timp', 'Timpanogos · Utah', 40.3844, -111.6365, 'Aspen Grove or Sundance, Stewarts Cascade Trail to the Big Provo Cirque Trail', 'timp south timp'],
+  ['Big Baldy', 'Timpanogos · Utah', 40.366, -111.6665, 'Little Baldy Trail / Baldy Ridge Trail', 'timp baldy'],
+  ['Mahogany Mountain', 'Timpanogos · Utah', 40.4099, -111.7142, 'Mahogany Mtn Trail', 'timp'],
+  ['The Professor (Loveland Pass)', 'Front Range · Colorado', 39.66, -105.88, 'Loveland Pass summit, US-6'],
+  ['Mount Sniktau', 'Front Range · Colorado', 39.678, -105.858, 'Loveland Pass summit, US-6'],
+  ['Berthoud Pass east & west sides', 'Front Range · Colorado', 39.798, -105.777, 'Berthoud Pass summit, US-40'],
+  ['Butler Gulch', 'Front Range · Colorado', 39.76, -105.87, 'End of the Jones Pass road at Henderson Mill, off US-40'],
+  ["St. Mary's Glacier", 'Front Range · Colorado', 39.82, -105.65, "St. Mary's Glacier trailhead, Fall River Road"],
+  ['Quandary Peak', 'Tenmile · Colorado', 39.397, -106.106, 'Quandary trailhead, Blue Lakes Road off CO-9'],
+  ['Mayflower Gulch', 'Tenmile · Colorado', 39.43, -106.16, 'Mayflower Gulch trailhead, CO-91 south of Copper'],
+  ['Flattop Mountain & Tyndall Gully', 'Rocky Mountain NP · Colorado', 40.31, -105.68, 'Bear Lake trailhead, Rocky Mountain NP'],
+  ['McMillan Peak', 'San Juans · Colorado', 37.90, -107.71, 'Red Mountain Pass summit, US-550'],
+  ['Snodgrass Mountain', 'Elk Mountains · Colorado', 38.92, -106.98, 'Snodgrass trailhead, Gothic Road above Mt. Crested Butte'],
+  ['Glory Bowl & Mount Glory', 'Tetons · Wyoming', 43.51, -110.96, 'Top of Teton Pass, WY-22'],
+  ['Taggart & Avalanche Canyon', 'Grand Teton NP · Wyoming', 43.69, -110.78, 'Taggart Lake trailhead, Teton Park Road'],
+  ['Beehive Basin', 'Madison Range · Montana', 45.32, -111.40, 'Beehive Basin trailhead, Moonlight Basin road'],
+  ['Mount Blackmore', 'Hyalite · Montana', 45.444, -111.00, 'Hyalite Canyon road (Blackmore trailhead)'],
+  ['Galena Summit tours', 'Smoky Mountains · Idaho', 43.87, -114.71, 'Galena Summit, ID-75'],
+  ['Camp Muir', 'Mount Rainier · Washington', 46.836, -121.732, 'Paradise, Mount Rainier NP', 'muir snowfield'],
+  ['Source Lake & Alpental backcountry', 'Snoqualmie Pass · Washington', 47.46, -121.45, 'Alpental parking, Snoqualmie Pass'],
+  ['Granite Mountain', 'Snoqualmie Pass · Washington', 47.40, -121.48, 'Granite Mountain trailhead, I-90 exit 47'],
+  ['Table Mountain & Herman Saddle', 'Mount Baker · Washington', 48.85, -121.68, 'Mt. Baker Ski Area (Heather Meadows), SR-542'],
+  ['Worm Flows', 'Mount St. Helens · Washington', 46.19, -122.19, 'Marble Mountain Sno-Park'],
+  ['Mount Adams South Climb', 'Mount Adams · Washington', 46.20, -121.49, 'Cold Springs trailhead (road often snowed in, adds distance)'],
+  ['Blue Lake & Liberty Bell', 'Washington Pass · Washington', 48.52, -120.66, 'SR-20 at Washington Pass (closed in winter; spring access)'],
+  ['Mount Hood South Side', 'Mount Hood · Oregon', 45.35, -121.70, 'Timberline Lodge'],
+  ['Tumalo Mountain', 'Bend · Oregon', 44.03, -121.67, 'Dutchman Flat Sno-Park, Cascade Lakes Hwy'],
+  ['South Sister', 'Three Sisters · Oregon', 44.103, -121.769, 'Devils Lake trailhead, Cascade Lakes Hwy (winter road closure adds distance)'],
+  ['Mount Tallac', 'Tahoe · California', 38.906, -120.099, 'Mount Tallac trailhead, CA-89'],
+  ['Round Top', 'Carson Pass · California', 38.665, -120.004, 'Carson Pass Sno-Park, CA-88'],
+  ['Tamarack Peak & Mount Rose', 'Tahoe · Nevada', 39.32, -119.90, 'Mount Rose Hwy summit / Tahoe Meadows'],
+  ['Castle Peak', 'Donner Summit · California', 39.366, -120.348, 'Castle Peak trailhead off I-80 at Boreal'],
+  ['Avalanche Gulch', 'Mount Shasta · California', 41.39, -122.21, 'Bunny Flat trailhead, Everitt Memorial Hwy'],
+  ['Lassen Peak', 'Lassen · California', 40.488, -121.505, 'Southwest entrance (Kohm Yah-mah-nee Visitor Center)'],
+  ['Mount Dana', 'Tioga Pass · California', 37.90, -119.22, 'Tioga Pass, CA-120 (closed in winter; spring access)'],
+  ['Tincan & Sunburst', 'Turnagain Pass · Alaska', 60.80, -149.19, 'Tincan / Sunburst trailheads, Seward Hwy at Turnagain Pass'],
+  ['Asulkan Valley', 'Rogers Pass · British Columbia', 51.24, -117.47, 'Illecillewaet / Asulkan trailhead, Rogers Pass'],
+  ['Balu Pass & Ursus Minor', 'Rogers Pass · British Columbia', 51.31, -117.54, 'Rogers Pass Discovery Centre'],
+  ['Connaught Creek', 'Rogers Pass · British Columbia', 51.31, -117.51, 'Rogers Pass summit parking'],
+  ['Ripple Ridge & Lightning Strike', 'Kootenay Pass · British Columbia', 49.06, -117.04, 'Kootenay Pass summit, Hwy 3'],
+  ['Wapta Icefield (Bow Hut)', 'Canadian Rockies · Alberta', 51.64, -116.49, 'Bow Lake / Num-Ti-Jah Lodge, Icefields Parkway'],
+  ['Burstall Pass', 'Kananaskis · Alberta', 50.74, -115.39, 'Burstall Pass trailhead, Smith-Dorrien Trail'],
+  ['Spearhead Traverse', 'Whistler · British Columbia', 50.07, -122.86, 'Top of Blackcomb, Whistler Blackcomb'],
+  ['Joffre Peak & Matier', 'Duffey Lake Road · British Columbia', 50.36, -122.48, 'Joffre Lakes trailhead, Hwy 99'],
+  ['Zopkios Ridge', 'Coquihalla · British Columbia', 49.62, -121.10, 'Zopkios rest area, Coquihalla Hwy 5'],
+]);
+
+const TYPE_LABEL = { zone: 'Area', pass: 'Pass', tour: 'Tour', trailhead: 'Trailhead', osmtour: 'Ski route', approach: 'Approach' };
+const TYPE_ZOOM = { zone: 11.5, pass: 12.5, tour: 13, trailhead: 14, osmtour: 13, approach: 13 };
+const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/\bmount\b|\bmt\b\.?/g, 'mt').replace(/\bst\b\.?|\bsaint\b/g, 'st').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+const words = s => norm(s).split(' ').filter(Boolean);
+const prepGz = p => { p.nw = words(p.name); p.rw = words(p.region); p.kw = words((p.k || '') + ' ' + (p.ap || '')); p.n = norm(p.name); return p; };
+GZ.forEach(prepGz);
+
+/* ---------- curated approaches (data/approaches.geojson, built from OpenStreetMap trail geometry) ---------- */
+let apprOn = LS.get('appr', true);
+// Fetch right away so approaches are searchable before the map finishes loading tiles.
+const apprData = fetch('data/approaches.geojson').then(r => r.json()).then(fc => {
+  fc.features.forEach(f => {
+      const pr = f.properties, g = f.geometry;
+      const pt = g.type === 'Point' ? g.coordinates : g.coordinates[0][Math.floor(g.coordinates[0].length / 2)];
+      GZ.push(prepGz({ type: pr.kind === 'trailhead' ? 'trailhead' : 'approach', name: pr.name, region: fc.area || '',
+        lat: pt[1], lng: pt[0], ap: pr.note, k: 'timp approach', data: true, len: pr.length_m,
+        bbox: g.type === 'MultiLineString' ? lineBbox(g.coordinates.flat()) : null }));
+  });
+  return fc;
+}).catch(() => null);   // approaches file missing (e.g. page opened as a local file)
+async function loadApproaches() {
+  const fc = await apprData;
+  if (fc) map.getSource('appr').setData(fc);
+}
+function lineBbox(cs) {
+  let w = 180, s = 90, e = -180, n = -90;
+  cs.forEach(([x, y]) => { w = Math.min(w, x); s = Math.min(s, y); e = Math.max(e, x); n = Math.max(n, y); });
+  return [[w, s], [e, n]];
+}
+function applyAppr() {
+  ['appr-halo', 'appr-line', 'appr-th'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(apprOn)));
+  LS.set('appr', apprOn);
+}
+
+function scorePlace(p, q, qt) {
+  let score = 0;
+  for (const t of qt) {
+    if (p.nw.some(w => w.startsWith(t))) score += 10;
+    else if (p.kw.some(w => w.startsWith(t))) score += 5;
+    else if (p.rw.some(w => w.startsWith(t))) score += 3;
+    else return 0;
+  }
+  if (p.n === q) score += 30;
+  else if (p.n.startsWith(q)) score += 20;
+  if (p.type === 'tour') score += 1;
+  return score;
+}
+function searchLocal(text) {
+  const q = norm(text), qt = q.split(' ').filter(Boolean);
+  if (!qt.length) return [];
+  return [...GZ, ...osmPlaces()]
+    .map(p => ({ p, s: scorePlace(p, q, qt) }))
+    .filter(x => x.s > 0)
+    .sort((a, b) => b.s - a.s || a.p.name.localeCompare(b.p.name))
+    .slice(0, 12).map(x => x.p);
+}
+function nearby() {
+  const c = map.getCenter();
+  return GZ.map(p => ({ p, d: dist(c, p) })).sort((a, b) => a.d - b.d).slice(0, 7).map(x => x.p);
+}
+
+const sIn = $('#searchInput'), sBox = $('#sugg');
+let sItems = [], sActive = -1, placePopup;
+function showSugg(groups) {
+  sItems = [];
+  let html = '';
+  groups.forEach(([title, list]) => {
+    if (!list.length) return;
+    html += `<div class="hd">${esc(title)}</div>`;
+    list.forEach(p => {
+      const i = sItems.push(p) - 1;
+      html += `<div class="it" role="option" data-i="${i}"><span>${esc(p.name)}</span><small>${TYPE_LABEL[p.type] || 'Place'} · ${esc(p.region || '')}</small></div>`;
+    });
+  });
+  if (!sItems.length) html = groups.msg ? `<div class="msg">${esc(groups.msg)}</div>` : '';
+  sBox.innerHTML = html;
+  sBox.hidden = !html;
+  sIn.setAttribute('aria-expanded', String(!sBox.hidden));
+  sActive = -1;
+}
+function setActive(i) {
+  sActive = i;
+  sBox.querySelectorAll('.it').forEach(el => el.classList.toggle('on', +el.dataset.i === i));
+  const el = sBox.querySelector(`.it[data-i="${i}"]`);
+  if (el) el.scrollIntoView({ block: 'nearest' });
+}
+function hideSugg() { sBox.hidden = true; sIn.setAttribute('aria-expanded', 'false'); }
+function choosePlace(p) {
+  hideSugg();
+  sIn.value = p.name;
+  sIn.blur();
+  if (window.wbsSyncPlace && p.type !== 'trailhead') wbsSyncPlace(p.name.split(/ & | \(/)[0]);
+  if (p.bbox) map.fitBounds(p.bbox, { maxZoom: p.type === 'approach' ? 14.5 : 13, padding: 60, pitch: map.getPitch(), bearing: map.getBearing() });
+  else map.flyTo({ center: [p.lng, p.lat], zoom: TYPE_ZOOM[p.type] || 12.5, essential: true });
+  if (placePopup) placePopup.remove();
+  if (p.type !== 'place') {
+    const approx = p.osm || p.data ? '<br><small>Geometry from OpenStreetMap. Summer trail line; winter skin tracks often differ.</small>'
+      : '<br><small>Approximate location. Check the approach on the map before you go.</small>';
+    const detail = p.data ? (p.len ? `<br>${fmtDist(p.len)} · ${esc(p.ap)}` : `<br>${esc(p.ap)}`) : (p.ap ? `<br>Approach: ${esc(p.ap)}` : '');
+    placePopup = new maplibregl.Popup({ maxWidth: '260px' }).setLngLat([p.lng, p.lat])
+      .setHTML(`<div class="tpop"><b>${esc(p.name)}</b><br><small>${TYPE_LABEL[p.type] || ''} · ${esc(p.region || '')}</small>`
+        + detail + approx + '</div>').addTo(map);
+  }
+}
+
+sIn.addEventListener('input', () => {
+  const v = sIn.value.trim();
+  if (!v) { showSugg([['Nearby', nearby()]]); return; }
+  const res = searchLocal(v);
+  const g = [['Ski areas, passes & tours', res.filter(p => !p.osm)], ['Trailheads & routes in view (OpenStreetMap)', res.filter(p => p.osm)]];
+  g.msg = 'Press Enter to search all places';
+  showSugg(g);
+});
+sIn.addEventListener('focus', () => sIn.dispatchEvent(new Event('input')));
+sIn.addEventListener('blur', () => setTimeout(hideSugg, 150));
+sIn.addEventListener('keydown', e => {
+  if (sBox.hidden || !sItems.length) return;
+  if (e.key === 'ArrowDown') { e.preventDefault(); setActive((sActive + 1) % sItems.length); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((sActive - 1 + sItems.length) % sItems.length); }
+  else if (e.key === 'Escape') hideSugg();
+});
+sBox.addEventListener('mousedown', e => {
+  const it = e.target.closest('.it');
+  if (!it) return;
+  e.preventDefault();
+  choosePlace(sItems[+it.dataset.i]);
+});
+// Enter: pick the highlighted (or best) suggestion; otherwise fall back to OpenStreetMap Nominatim.
+// Nominatim's usage policy forbids search-as-you-type, so it only runs on Enter / Go.
+$('#searchForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const q = sIn.value.trim();
+  if (!q) return;
+  if (!sBox.hidden && sItems.length && (sActive >= 0 || sItems[0])) { choosePlace(sItems[Math.max(sActive, 0)]); return; }
+  showSugg(Object.assign([], { msg: 'Searching…' }));
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=6&viewbox=-170,72,-100,30&q=' + encodeURIComponent(q));
+    const j = await r.json();
+    const list = j.map(p => {
+      const [s, n, w, e] = (p.boundingbox || []).map(Number);
+      return { type: 'place', name: p.display_name.split(',')[0], region: p.display_name.split(',').slice(1, 3).join(',').trim(),
+        lat: +p.lat, lng: +p.lon, bbox: p.boundingbox && n - s > 0.01 ? [[w, s], [e, n]] : null, osm: true };
+    });
+    if (list.length === 1) choosePlace(list[0]);
+    else showSugg(Object.assign([['Places (OpenStreetMap)', list]], { msg: `No results for “${q}”` }));
+  } catch { showSugg(Object.assign([], { msg: 'Search failed. Check your connection.' })); }
+});
+
+/* ---------- point info ---------- */
+function terrainHtml(t, ll) {
+  const b = slopeBand(t.slope);
+  const sw = b >= 0 ? `<span class="sl" style="background:${rgb(SLOPE_BANDS[b].rgb)}"></span>` : '';
+  const z = zoneAt(ll.lat, ll.lng);
+  let fc = '';
+  if (z) {
+    const cell = roseCell(zoneRose(z), t.ele, t.aspect);
+    const dg = DANGER[cell.level];
+    fc = `<br>${esc(z.name)} danger ${dg ? `<span class="sl" style="background:${rgb(dg.rgb)}"></span><b>${dg.name}</b>` : '<b>No rating</b>'}
+      <small>(${ASPECTS[cell.aspect]}, ${RINGS[cell.ring].toLowerCase()})</small>`;
+  }
+  return `<div class="tpop">
+    Elevation <b>${fmtElev(t.ele)}</b><br>
+    Slope ${sw}<b>${t.slope.toFixed(0)}°</b><br>
+    Aspect <b>${ASPECTS[aspectIdx(t.aspect)]}</b> <small>(${t.aspect.toFixed(0)}°)</small>${fc}<br>
+    <small>${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}</small></div>`;
+}
+
+/* ---------- route ---------- */
+let route = (LS.get('current', []) || []).map(p => ({ lat: p[0], lng: p[1] }));
+let drawMode = false;
+let samples = [];   // [{lat,lng,d,ele,slope,aspect}]
+let routeTotal = 0;
+let vtxMarkers = [];
+let justDragged = false;
+
+const hovEl = document.createElement('div');
+hovEl.className = 'hov';
+const hoverMarker = new maplibregl.Marker({ element: hovEl });
+
+function updateLine() {
+  const src = map.getSource('route');
+  if (src) src.setData(route.length > 1
+    ? { type: 'Feature', geometry: { type: 'LineString', coordinates: route.map(p => [p.lng, p.lat]) } }
+    : EMPTY);
+}
+
+function renderRoute(reanalyze = true) {
+  updateLine();
+  vtxMarkers.forEach(m => m.remove());
+  vtxMarkers = route.map((p, i) => {
+    const el = document.createElement('div');
+    el.className = i === 0 ? 'vtx start' : (i === route.length - 1 && route.length > 1) ? 'vtx end' : 'vtx';
+    el.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (justDragged || !drawMode) return;
+      route.splice(i, 1);
+      renderRoute();
+    });
+    const m = new maplibregl.Marker({ element: el, draggable: true }).setLngLat([p.lng, p.lat]).addTo(map);
+    m.on('dragstart', () => { justDragged = true; });
+    m.on('drag', () => { const ll = m.getLngLat(); route[i] = { lat: ll.lat, lng: ll.lng }; updateLine(); });
+    m.on('dragend', () => { persistRoute(); analyze(); setTimeout(() => { justDragged = false; }, 50); });
+    return m;
+  });
+  persistRoute();
+  updateButtons();
+  if (reanalyze) analyze();
+}
+function persistRoute() { LS.set('current', route.map(p => [+p.lat.toFixed(6), +p.lng.toFixed(6)])); }
+
+function setDraw(on) {
+  drawMode = on;
+  $('#map').classList.toggle('drawing', on);
+  const b = $('#drawBtn');
+  b.textContent = on ? 'Done drawing' : (route.length ? 'Add points' : 'Draw route');
+  b.classList.toggle('active', on);
+  map.doubleClickZoom[on ? 'disable' : 'enable']();
+  updateHint();
+}
+function updateButtons() {
+  $('#undoBtn').disabled = !route.length;
+  $('#clearBtn').disabled = !route.length;
+  $('#fitBtn').disabled = route.length < 2;
+  $('#gpxOut').disabled = route.length < 2;
+  $('#saveBtn').disabled = route.length < 2;
+  if (!drawMode) $('#drawBtn').textContent = route.length ? 'Add points' : 'Draw route';
+  updateHint();
+}
+function updateHint() {
+  $('#routeHint').textContent = drawMode
+    ? 'Click the map to add points. Drag a point to move it; click a point to remove it. Esc to finish.'
+    : route.length ? 'Drag points to adjust. Click anywhere on the map for slope, aspect and elevation.'
+    : 'Click anywhere on the map for slope, aspect and elevation, or draw a route to analyze it.';
+}
+
+let popup;
+map.on('click', async e => {
+  const t = e.originalEvent && e.originalEvent.target;
+  if (t && t.closest && t.closest('.maplibregl-marker')) return;
+  const ll = { lat: e.lngLat.lat, lng: e.lngLat.lng };
+  if (drawMode) { route.push(ll); renderRoute(); return; }
+  if (popup) popup.remove();
+  let head = '';
+  const layers = [...(apprOn ? ['appr-th', 'appr-line'] : []), ...(osmOn ? ['osm-th', 'osm-routes'] : [])];
+  if (layers.length) {
+    const p = e.point, hit = map.queryRenderedFeatures([[p.x - 6, p.y - 6], [p.x + 6, p.y + 6]], { layers })[0];
+    if (hit) {
+      const pr = hit.properties, curated = hit.layer.id.startsWith('appr');
+      const sub = curated ? (pr.kind === 'trailhead' ? 'Trailhead' : `Approach · ${fmtDist(+pr.length_m)}`) : OSM_KIND[pr.kind];
+      head = `<div class="tpop"><b>${esc(pr.name || 'Unnamed')}</b><br><small>${sub} · OpenStreetMap</small>`
+        + (pr.note ? `<br>${esc(pr.note)}` : '') + '</div><hr style="border:0;border-top:1px solid #ddd;margin:6px 0">';
+    }
+  }
+  popup = new maplibregl.Popup({ maxWidth: '250px' }).setLngLat(e.lngLat).setHTML(head + '<div class="tpop">Loading…</div>').addTo(map);
+  const pop = popup;
+  try { const html = head + terrainHtml(await terrainAt(ll.lat, ll.lng), ll); if (pop === popup) pop.setHTML(html); }
+  catch { pop.setHTML('<div class="tpop">Elevation data unavailable here.</div>'); }
+});
+
+$('#drawBtn').addEventListener('click', () => { if (popup) popup.remove(); setDraw(!drawMode); });
+$('#undoBtn').addEventListener('click', () => { route.pop(); renderRoute(); });
+$('#clearBtn').addEventListener('click', () => {
+  if (route.length > 2 && !confirm('Clear the current route?')) return;
+  route = []; $('#routeName').value = ''; renderRoute();
+});
+$('#fitBtn').addEventListener('click', fitRoute);
+function fitRoute() {
+  if (route.length < 2) return;
+  const b = new maplibregl.LngLatBounds();
+  route.forEach(p => b.extend([p.lng, p.lat]));
+  map.fitBounds(b, { padding: 60, maxZoom: 15, pitch: map.getPitch(), bearing: map.getBearing() });
+}
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input, select')) return;
+  if (e.key === 'Escape' && drawMode) setDraw(false);
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z' && route.length) { e.preventDefault(); route.pop(); renderRoute(); }
+});
+
+function densify(pts) {
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) total += dist(pts[i - 1], pts[i]);
+  const step = Math.max(15, total / 1500);
+  const out = [{ lat: pts[0].lat, lng: pts[0].lng, d: 0 }];
+  let d0 = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], segLen = dist(a, b);
+    const n = Math.max(1, Math.ceil(segLen / step));
+    for (let k = 1; k <= n; k++) {
+      const t = k / n;
+      out.push({ lat: lerp(a.lat, b.lat, t), lng: lerp(a.lng, b.lng, t), d: d0 + segLen * t });
+    }
+    d0 += segLen;
+  }
+  return { out, total };
+}
+
+let analyzeToken = 0;
+async function analyze() {
+  const tok = ++analyzeToken;
+  if (route.length < 2) { samples = []; routeTotal = 0; renderStats(); drawProfile(); return; }
+  const { out, total } = densify(route);
+  const terr = await Promise.all(out.map(p => terrainAt(p.lat, p.lng).catch(() => null)));
+  if (tok !== analyzeToken) return;
+  samples = out.map((p, i) => ({ ...p, ele: terr[i] ? terr[i].ele : NaN, slope: terr[i] ? terr[i].slope : NaN, aspect: terr[i] ? terr[i].aspect : 0 }))
+               .filter(s => !Number.isNaN(s.ele));
+  routeTotal = total;
+  renderStats();
+  drawProfile();
+}
+
+function computeStats() {
+  if (samples.length < 2) return null;
+  // light smoothing so DEM noise doesn't inflate gain
+  const sm = samples.map((_, i) => {
+    let s = 0, n = 0;
+    for (let k = Math.max(0, i - 2); k <= Math.min(samples.length - 1, i + 2); k++) { s += samples[k].ele; n++; }
+    return s / n;
+  });
+  let gain = 0, loss = 0, steep = 0, maxSlope = 0, hi = -Infinity, lo = Infinity;
+  for (let i = 0; i < samples.length; i++) {
+    if (i) {
+      const dz = sm[i] - sm[i - 1];
+      if (dz > 0) gain += dz; else loss -= dz;
+      if (samples[i].slope >= 30) steep += samples[i].d - samples[i - 1].d;
+    }
+    hi = Math.max(hi, samples[i].ele);
+    lo = Math.min(lo, samples[i].ele);
+    if (samples[i].slope > maxSlope) maxSlope = samples[i].slope;
+  }
+  return { gain, loss, steep, maxSlope, hi, lo };
+}
+
+function renderStats() {
+  const s = computeStats();
+  const el = $('#stats');
+  renderRouteDanger();
+  if (!s) { el.innerHTML = ''; return; }
+  el.innerHTML = `
+    <div class="stat"><b>${fmtDist(routeTotal)}</b><span>Distance</span></div>
+    <div class="stat"><b>${fmtElev(s.gain)}</b><span>Gain</span></div>
+    <div class="stat"><b>${fmtElev(s.loss)}</b><span>Loss</span></div>
+    <div class="stat"><b>${fmtElev(s.hi)}</b><span>High point</span></div>
+    <div class="stat ${s.maxSlope >= 30 ? 'warn' : ''}"><b>${s.maxSlope.toFixed(0)}°</b><span>Steepest terrain</span></div>
+    <div class="stat ${s.steep > 0 ? 'warn' : ''}"><b>${fmtShortDist(s.steep)}</b><span>On 30°+ slopes</span></div>`;
+}
+
+function renderRouteDanger() {
+  const el = $('#routeDanger');
+  if (samples.length < 2 || !zones.length) { el.innerHTML = ''; return; }
+  let worst = null, inZone = false, steep = false;
+  const zr = new Map();
+  for (const s of samples) {
+    const z = zoneAt(s.lat, s.lng);
+    if (!z) continue;
+    inZone = true;
+    if (s.slope < DANGER_MIN_SLOPE) continue;
+    steep = true;
+    if (!zr.has(z)) zr.set(z, zoneRose(z));
+    const cell = roseCell(zr.get(z), s.ele, s.aspect);
+    if (!worst || cell.level > worst.level) worst = { ...cell, zone: z };
+  }
+  if (!inZone) { el.innerHTML = '<span class="muted">Route is outside UAC forecast zones.</span>'; return; }
+  if (!steep) { el.innerHTML = `<span class="muted">Route doesn't cross ${DANGER_MIN_SLOPE}°+ slopes (check what's above you).</span>`; return; }
+  const dg = DANGER[worst.level];
+  el.innerHTML = `Highest danger on ${DANGER_MIN_SLOPE}°+ slopes crossed: ${dg
+    ? `<span class="sl" style="background:${rgb(dg.rgb)}"></span><b>${dg.name}</b>` : '<b>No rating</b>'}
+    <span class="muted">(${ASPECTS[worst.aspect]}, ${RINGS[worst.ring].toLowerCase()} elevation)</span>`;
+}
+
+/* ---------- forecast panel ---------- */
+let curZone = null;
+let paintLevel = 3;
+const darkText = lvl => lvl === 5;
+
+function roseSvg(levels) {
+  const cx = 110, cy = 104, R = [0, 30, 60, 90];
+  const P = (a, r) => `${(cx + r * Math.sin(a)).toFixed(1)},${(cy - r * Math.cos(a)).toFixed(1)}`;
+  let s = '';
+  for (let ring = 0; ring < 3; ring++) {
+    for (let a = 0; a < 8; a++) {
+      const a0 = (a * 45 - 22.5) * D2R, a1 = (a * 45 + 22.5) * D2R;
+      const rin = R[ring], rout = R[ring + 1];
+      const pts = rin ? [P(a0, rin), P(a0, rout), P(a1, rout), P(a1, rin)] : [`${cx},${cy}`, P(a0, rout), P(a1, rout)];
+      const lvl = levels[ring * 8 + a];
+      const fill = lvl ? rgb(DANGER[lvl].rgb) : 'var(--chip)';
+      s += `<polygon data-cell="${ring * 8 + a}" points="${pts.join(' ')}" fill="${fill}"><title>${ASPECTS[a]} ${RINGS[ring].toLowerCase()}: ${lvl ? DANGER[lvl].name : 'No rating'}</title></polygon>`;
+    }
+  }
+  ASPECTS.forEach((n, a) => { s += `<text x="${(cx + 102 * Math.sin(a * 45 * D2R)).toFixed(1)}" y="${(cy - 98 * Math.cos(a * 45 * D2R)).toFixed(1)}">${n}</text>`; });
+  return s;
+}
+
+function renderForecast() {
+  const z = curZone;
+  if (!z) return;
+  const rose = zoneRose(z);
+  const dg = DANGER[z.level];
+  $('#zoneLink').href = z.link || 'https://utahavalanchecenter.org/forecasts';
+  $('#zoneSummary').innerHTML = (dg
+    ? `<span class="badge ${darkText(z.level) ? 'dark' : ''}" style="background:${rgb(dg.rgb)}">${dg.name}</span>overall danger`
+    : `<span class="badge" style="background:var(--chip);color:var(--text)">No rating</span>no forecast issued`)
+    + (z.advice ? `<p>${esc(z.advice)}</p>` : '');
+  $('#rose').innerHTML = roseSvg(rose.levels);
+  $('#band0').value = rose.bands[0];
+  $('#band1').value = rose.bands[1];
+  $('#roseNote').innerHTML = rose.source === 'manual'
+    ? `Rose set by you today (${today()}). Inner ring is upper elevation (above ${rose.bands[1].toLocaleString()} ft), outer is lower (below ${rose.bands[0].toLocaleString()} ft).`
+    : `<b>Every aspect and elevation is set to the overall danger, which is the highest on UAC's rose, so most slopes are overstated.</b> Open the UAC forecast and click the rose cells to match today's rose. Your edits apply until the end of today.`;
+  $('#paint').innerHTML = DANGER.slice(1).map((d, i) =>
+    `<button data-l="${i + 1}" class="${i + 1 === paintLevel ? 'on' : ''} ${darkText(i + 1) ? 'dark' : ''}" style="background:${rgb(d.rgb)}">${d.name}</button>`).join('');
+}
+
+let redrawTimer;
+function forecastChanged() {
+  renderForecast();
+  clearTimeout(redrawTimer);
+  redrawTimer = setTimeout(() => { if (state.terr === 'danger') refreshOverlay(); renderStats(); }, 150);
+}
+function setRose(levels) { roses[curZone.id] = { levels, date: today() }; LS.set('roses', roses); forecastChanged(); }
+
+$('#rose').addEventListener('click', e => {
+  const cell = e.target.closest('[data-cell]');
+  if (!cell || !curZone) return;
+  const levels = zoneRose(curZone).levels.slice();
+  levels[+cell.dataset.cell] = paintLevel;
+  setRose(levels);
+});
+$('#paint').addEventListener('click', e => {
+  const b = e.target.closest('[data-l]');
+  if (b) { paintLevel = +b.dataset.l; renderForecast(); }
+});
+$('#fillAll').addEventListener('click', () => curZone && setRose(Array(24).fill(paintLevel)));
+$('#resetRose').addEventListener('click', () => { if (!curZone) return; delete roses[curZone.id]; LS.set('roses', roses); forecastChanged(); });
+['#band0', '#band1'].forEach(id => $(id).addEventListener('change', () => {
+  if (!curZone) return;
+  const a = +$('#band0').value, b = +$('#band1').value;
+  if (!(a > 0 && b > a)) { renderForecast(); return; }
+  bandsByZone[curZone.id] = [a, b]; LS.set('bands', bandsByZone); forecastChanged();
+}));
+$('#zoneSel').addEventListener('change', e => {
+  curZone = zones.find(z => String(z.id) === e.target.value) || null;
+  LS.set('zone', curZone && curZone.id);
+  renderForecast();
+});
+
+async function loadZones() {
+  try {
+    const r = await fetch(ZONES_URL);
+    const fc = await r.json();
+    zones = fc.features.filter(f => f.geometry).map(f => {
+      const g = f.geometry;
+      const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+      const bbox = [Infinity, Infinity, -Infinity, -Infinity];
+      polys.forEach(p => p[0].forEach(([x, y]) => { bbox[0] = Math.min(bbox[0], x); bbox[1] = Math.min(bbox[1], y); bbox[2] = Math.max(bbox[2], x); bbox[3] = Math.max(bbox[3], y); }));
+      const p = f.properties;
+      return { id: f.id, name: p.name, link: p.link, level: p.danger_level, advice: p.travel_advice, polys, bbox, geometry: g };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+    map.getSource('zones').setData({ type: 'FeatureCollection', features: zones.map(z => ({
+      type: 'Feature', geometry: z.geometry, properties: { color: DANGER[z.level] ? rgb(DANGER[z.level].rgb) : '#888888' } })) });
+    const c = map.getCenter();
+    const saved = LS.get('zone', null);
+    curZone = zones.find(z => z.id === saved) || zoneAt(c.lat, c.lng) || zones.find(z => z.name === 'Salt Lake') || zones[0];
+    $('#zoneSel').innerHTML = zones.map(z => `<option value="${z.id}">${esc(z.name)} — ${DANGER[z.level] ? DANGER[z.level].name : 'No rating'}</option>`).join('');
+    if (curZone) $('#zoneSel').value = curZone.id;
+    renderForecast();
+    if (state.terr === 'danger') refreshOverlay();
+    renderStats();
+  } catch (err) {
+    $('#zoneSel').innerHTML = '<option>Forecast unavailable</option>';
+    $('#zoneSummary').textContent = 'Could not load UAC forecast zones from avalanche.org.';
+  }
+}
+
+/* ---------- elevation profile ---------- */
+const prof = $('#profile');
+let profGeom = null, hoverIdx = null;
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+function drawProfile() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = prof.clientWidth, h = prof.clientHeight;
+  if (!w) return;
+  prof.width = w * dpr; prof.height = h * dpr;
+  const ctx = prof.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = '11px -apple-system, system-ui, sans-serif';
+  const muted = cssVar('--muted');
+  if (samples.length < 2) {
+    profGeom = null;
+    ctx.fillStyle = muted; ctx.textAlign = 'center';
+    ctx.fillText(route.length >= 2 ? 'Loading elevation…' : 'Draw a route to see its elevation profile', w / 2, h / 2);
+    return;
+  }
+  let lo = Infinity, hi = -Infinity;
+  samples.forEach(s => { lo = Math.min(lo, s.ele); hi = Math.max(hi, s.ele); });
+  const L0 = Math.ceil(ctx.measureText(fmtElev(hi + 100)).width) + 8, R0 = 6, T0 = 8, B0 = 18, pw = w - L0 - R0, ph = h - T0 - B0;
+  const span = Math.max(hi - lo, 40);
+  const mid = (hi + lo) / 2;
+  lo = mid - span * 0.56; hi = mid + span * 0.56;
+  const total = samples[samples.length - 1].d || 1;
+  const X = d => L0 + d / total * pw;
+  const Y = e => T0 + (1 - (e - lo) / (hi - lo)) * ph;
+  profGeom = { L0, pw, total };
+
+  ctx.strokeStyle = cssVar('--border'); ctx.lineWidth = 1; ctx.fillStyle = muted; ctx.textAlign = 'right';
+  for (let k = 0; k <= 2; k++) {
+    const e = lo + (hi - lo) * (0.1 + 0.4 * k);
+    const y = Math.round(Y(e)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(L0, y); ctx.lineTo(w - R0, y); ctx.stroke();
+    ctx.fillText(fmtElev(e), L0 - 4, y + 4);
+  }
+  ctx.textAlign = 'left'; ctx.fillText('0', L0, h - 4);
+  ctx.textAlign = 'right'; ctx.fillText(fmtDist(total), w - R0, h - 4);
+
+  const neutral = cssVar('--profile-fill');
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1], b = samples[i];
+    const band = slopeBand(Math.max(a.slope, b.slope));
+    ctx.fillStyle = band >= 0 ? rgb(SLOPE_BANDS[band].rgb) : neutral;
+    ctx.beginPath();
+    ctx.moveTo(X(a.d), T0 + ph); ctx.lineTo(X(a.d), Y(a.ele)); ctx.lineTo(X(b.d) + 0.5, Y(b.ele)); ctx.lineTo(X(b.d) + 0.5, T0 + ph);
+    ctx.fill();
+  }
+  ctx.strokeStyle = cssVar('--profile-line'); ctx.lineWidth = 1.5; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  samples.forEach((s, i) => i ? ctx.lineTo(X(s.d), Y(s.ele)) : ctx.moveTo(X(s.d), Y(s.ele)));
+  ctx.stroke();
+
+  if (hoverIdx != null && samples[hoverIdx]) {
+    const s = samples[hoverIdx], x = X(s.d);
+    ctx.strokeStyle = cssVar('--text'); ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(x, T0); ctx.lineTo(x, T0 + ph); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = cssVar('--text'); ctx.beginPath(); ctx.arc(x, Y(s.ele), 3.5, 0, 7); ctx.fill();
+  }
+}
+
+function profileHover(clientX) {
+  if (!profGeom) return;
+  const r = prof.getBoundingClientRect();
+  const d = clamp((clientX - r.left - profGeom.L0) / profGeom.pw, 0, 1) * profGeom.total;
+  let best = 0;
+  for (let i = 1; i < samples.length; i++) if (Math.abs(samples[i].d - d) < Math.abs(samples[best].d - d)) best = i;
+  hoverIdx = best;
+  const s = samples[best];
+  hoverMarker.setLngLat([s.lng, s.lat]).addTo(map);
+  $('#hoverInfo').textContent = `${fmtDist(s.d)} · ${fmtElev(s.ele)} · terrain ${s.slope.toFixed(0)}°`;
+  drawProfile();
+}
+function profileLeave() { hoverIdx = null; hoverMarker.remove(); $('#hoverInfo').textContent = ''; drawProfile(); }
+prof.addEventListener('pointermove', e => profileHover(e.clientX));
+prof.addEventListener('pointerdown', e => profileHover(e.clientX));
+prof.addEventListener('pointerleave', profileLeave);
+new ResizeObserver(() => drawProfile()).observe(prof);
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawProfile);
+
+/* ---------- GPX ---------- */
+function toGPX(name, pts) {
+  const trkpts = pts.map(p => `      <trkpt lat="${p.lat.toFixed(6)}" lon="${p.lng.toFixed(6)}"></trkpt>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Backcountry Ski Map" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>${esc(name)}</name>
+    <trkseg>
+${trkpts}
+    </trkseg>
+  </trk>
+</gpx>
+`;
+}
+$('#gpxOut').addEventListener('click', () => {
+  const name = $('#routeName').value.trim() || 'Ski route';
+  const blob = new Blob([toGPX(name, route)], { type: 'application/gpx+xml' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') + '.gpx';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$('#gpxIn').addEventListener('click', () => $('#gpxFile').click());
+$('#gpxFile').addEventListener('change', async ev => {
+  const f = ev.target.files[0];
+  ev.target.value = '';
+  if (!f) return;
+  const doc = new DOMParser().parseFromString(await f.text(), 'application/xml');
+  let nodes = [...doc.getElementsByTagName('trkpt')];
+  if (!nodes.length) nodes = [...doc.getElementsByTagName('rtept')];
+  if (!nodes.length) nodes = [...doc.getElementsByTagName('wpt')];
+  let pts = nodes.map(n => ({ lat: +n.getAttribute('lat'), lng: +n.getAttribute('lon') })).filter(p => isFinite(p.lat) && isFinite(p.lng));
+  if (pts.length < 2) { alert('No track found in that GPX file.'); return; }
+  if (pts.length > 150) pts = simplify(pts, 5);   // keep vertices editable
+  const nm = doc.querySelector('trk > name, rte > name, metadata > name');
+  $('#routeName').value = nm ? nm.textContent.trim() : f.name.replace(/\.gpx$/i, '');
+  route = pts;
+  setDraw(false);
+  renderRoute();
+  fitRoute();
+});
+
+/* ---------- saved routes ---------- */
+let saved = LS.get('routes', []);
+function renderSaved() {
+  const ul = $('#saved');
+  if (!saved.length) { ul.innerHTML = '<li class="empty">No saved routes yet.</li>'; return; }
+  ul.innerHTML = saved.map((r, i) => `<li>
+      <span class="nm" data-i="${i}" title="Load route">${esc(r.name)}<small>${fmtDist(r.dist || 0)}</small></span>
+      <button class="x" data-del="${i}" title="Delete">×</button></li>`).join('');
+}
+$('#saved').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    const r = saved[+del.dataset.del];
+    if (!confirm(`Delete “${r.name}”?`)) return;
+    saved.splice(+del.dataset.del, 1); LS.set('routes', saved); renderSaved(); return;
+  }
+  const nm = e.target.closest('.nm');
+  if (nm) {
+    const r = saved[+nm.dataset.i];
+    route = r.points.map(p => ({ lat: p[0], lng: p[1] }));
+    $('#routeName').value = r.name;
+    setDraw(false); renderRoute(); fitRoute();
+  }
+});
+$('#saveBtn').addEventListener('click', () => {
+  const name = $('#routeName').value.trim() || `Route ${saved.length + 1}`;
+  $('#routeName').value = name;
+  const entry = { name, points: route.map(p => [+p.lat.toFixed(6), +p.lng.toFixed(6)]), dist: routeTotal, saved: Date.now() };
+  const existing = saved.findIndex(r => r.name === name);
+  if (existing >= 0) saved[existing] = entry; else saved.unshift(entry);
+  LS.set('routes', saved);
+  renderSaved();
+});
+
+/* ---------- controls ---------- */
+segInit($('#unitSeg'), units, v => {
+  units = v; LS.set('units', v);
+  scaleCtl.setUnit(v); renderStats(); drawProfile(); renderSaved();
+});
+$('#collapse').addEventListener('click', () => {
+  const p = $('#panel');
+  p.classList.toggle('collapsed');
+  $('#collapse').textContent = p.classList.contains('collapsed') ? '▴' : '▾';
+  setTimeout(() => map.resize(), 50);
+});
+
+map.on('load', () => {
+  segInit($('#terrSeg'), state.terr, v => { state.terr = v; applyTerrain(); });
+  segInit($('#baseSeg'), state.base, v => { state.base = v; applyBase(); });
+  const op = $('#opacity');
+  op.value = state.opacity;
+  op.addEventListener('input', () => { state.opacity = +op.value; map.setPaintProperty('overlay', 'raster-opacity', state.opacity); LS.set('opacity', state.opacity); });
+  const hs = $('#hillshade');
+  hs.checked = state.hill;
+  hs.addEventListener('change', () => { state.hill = hs.checked; map.setLayoutProperty('hillshade', 'visibility', vis(state.hill)); LS.set('hill', state.hill); });
+  const ot = $('#osmToggle');
+  ot.checked = osmOn;
+  ot.addEventListener('change', () => { osmOn = ot.checked; applyOsm(); });
+  applyOsm();
+  const at = $('#apprToggle');
+  at.checked = apprOn;
+  at.addEventListener('change', () => { apprOn = at.checked; applyAppr(); });
+  applyAppr();
+  loadApproaches();
+  ['osm-th', 'osm-routes', 'appr-th', 'appr-line'].forEach(id => {
+    map.on('mouseenter', id, () => { if (!drawMode) map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
+  });
+  const ex = $('#exag');
+  ex.value = state.exag;
+  $('#exagVal').textContent = state.exag.toFixed(1) + '×';
+  ex.addEventListener('input', () => {
+    state.exag = +ex.value; $('#exagVal').textContent = state.exag.toFixed(1) + '×'; LS.set('exag', state.exag);
+    if (state.is3d) map.setTerrain({ source: 'dem', exaggeration: state.exag });
+  });
+  $('#viewBtn').addEventListener('click', () => { state.is3d = !state.is3d; apply3d(); });
+  // Their map can't take a lat/lon, only ?run=<name>. Use the nearest name from our own gazetteer.
+  const WBS = 'https://wbskiing.com/desktop.php';
+  const syncWbs = name => {
+    if (!name) {
+      const c = map.getCenter();
+      const hit = GZ.filter(p => p.type !== 'trailhead')
+        .map(p => ({ p, d: dist(c, p) })).sort((a, b) => a.d - b.d)[0];
+      name = hit && hit.d < 8000 ? hit.p.name.split(/ & | \(/)[0] : '';
+    }
+    $('#wbsFrame').src = name ? `${WBS}?run=${encodeURIComponent(name)}` : WBS;
+    $('#wbsNear').textContent = name ? `Asked for “${name}” (opens there only if their map uses that exact name) · © Steve Achelis` : 'Live from wbskiing.com · © Steve Achelis';
+  };
+  window.wbsSyncPlace = name => { if ($('#wbs').classList.contains('open')) syncWbs(name); };
+  $('#wbsSync').addEventListener('click', () => syncWbs());
+  const setWbs = on => {
+    if (on) syncWbs();
+    $('#wbs').classList.toggle('open', on);
+    $('#wbsBtn').classList.toggle('on', on);
+    try { localStorage.setItem('bcmap.wbs', on ? '1' : '0'); } catch (e) {}
+    requestAnimationFrame(() => map.resize());
+  };
+  $('#wbsBtn').addEventListener('click', () => setWbs(!$('#wbs').classList.contains('open')));
+  $('#wbsClose').addEventListener('click', () => setWbs(false));
+  try { if (localStorage.getItem('bcmap.wbs') === '1') setWbs(true); } catch (e) {}
+  apply3d(false);
+  renderLegend();
+  renderSaved();
+  renderRoute();
+  setDraw(false);
+  loadZones();
+});
+})();
+</script>
+</body>
+</html>
