@@ -13,6 +13,7 @@ A personal backcountry ski map, packaged as a single page (`index.html`) with no
 - **Routes:** draw a route to get distance, gain, max slope and an elevation profile. Routes import and export as GPX and save in your browser.
 - **Search:** ski zones, passes and tours around the western US and Canada, plus OpenStreetMap place search.
 - **Timpanogos approaches:** trails and trailheads from OpenStreetMap, stored in `data/approaches.geojson`.
+- **Wasatch ski-tour segments:** 15 OpenStreetMap ski-tour lines (`piste:type=skitour`) in `data/skitours.geojson`, drawn as dashed teal lines.
 - **Live OSM trailheads and ski-tour routes:** loaded from the Overpass API.
 - **"WBS map" button:** shows the [Wasatch Backcountry Skiing](https://wbskiing.com) map live in a side panel. That map is © Steve Achelis, and none of its data is copied into this repo.
 

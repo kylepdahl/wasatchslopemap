@@ -240,7 +240,7 @@
       <div class="row">
         <label class="lbl">Approaches</label>
         <input id="apprToggle" type="checkbox">
-        <span class="muted"><span style="display:inline-block;width:14px;height:3px;background:#ea580c;vertical-align:middle;border-radius:2px"></span> Timpanogos area</span>
+        <span class="muted"><span style="display:inline-block;width:14px;height:3px;background:#ea580c;vertical-align:middle;border-radius:2px"></span> Timp approaches <span style="display:inline-block;width:14px;height:0;border-top:3px dashed #0e7490;vertical-align:middle;margin-left:6px"></span> Ski tours</span>
       </div>
       <div class="row">
         <label class="lbl">3D relief</label>
@@ -645,6 +645,10 @@ const map = new maplibregl.Map({
         layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.8 } },
       { id: 'appr-line', type: 'line', source: 'appr', filter: ['==', ['get', 'kind'], 'approach'],
         layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ea580c', 'line-width': 3.5 } },
+      { id: 'ski-halo', type: 'line', source: 'appr', filter: ['==', ['get', 'kind'], 'skitour'],
+        layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.8 } },
+      { id: 'ski-line', type: 'line', source: 'appr', filter: ['==', ['get', 'kind'], 'skitour'],
+        layout: { 'line-join': 'round' }, paint: { 'line-color': '#0e7490', 'line-width': 3.5, 'line-dasharray': [2, 1.2] } },
       { id: 'appr-th', type: 'circle', source: 'appr', filter: ['==', ['get', 'kind'], 'trailhead'],
         paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5, 14, 8], 'circle-color': '#9a3412',
                  'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 } },
@@ -993,8 +997,8 @@ addGz('tour', [
   ['Zopkios Ridge', 'Coquihalla · British Columbia', 49.62, -121.10, 'Zopkios rest area, Coquihalla Hwy 5'],
 ]);
 
-const TYPE_LABEL = { zone: 'Area', pass: 'Pass', tour: 'Tour', trailhead: 'Trailhead', osmtour: 'Ski route', approach: 'Approach' };
-const TYPE_ZOOM = { zone: 11.5, pass: 12.5, tour: 13, trailhead: 14, osmtour: 13, approach: 13 };
+const TYPE_LABEL = { zone: 'Area', pass: 'Pass', tour: 'Tour', trailhead: 'Trailhead', osmtour: 'Ski route', approach: 'Approach', skitour: 'Ski tour' };
+const TYPE_ZOOM = { zone: 11.5, pass: 12.5, tour: 13, trailhead: 14, osmtour: 13, approach: 13, skitour: 14.5 };
 const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   .replace(/\bmount\b|\bmt\b\.?/g, 'mt').replace(/\bst\b\.?|\bsaint\b/g, 'st').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const words = s => norm(s).split(' ').filter(Boolean);
@@ -1004,8 +1008,20 @@ GZ.forEach(prepGz);
 /* ---------- curated approaches (data/approaches.geojson, built from OpenStreetMap trail geometry) ---------- */
 let apprOn = LS.get('appr', true);
 // Fetch right away so approaches are searchable before the map finishes loading tiles.
-const apprData = fetch('data/approaches.geojson').then(r => r.json()).then(fc => {
+const getJson = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
+const SKI_DIFF = { novice: 'Novice', easy: 'Easy', intermediate: 'Intermediate', advanced: 'Advanced', expert: 'Expert', freeride: 'Freeride', extreme: 'Extreme' };
+const apprData = Promise.all([getJson('data/approaches.geojson'), getJson('data/skitours.geojson')]).then(([fc, ski]) => {
+  if (!fc && !ski) return null;
+  fc = fc || { type: 'FeatureCollection', features: [] };
+  if (ski) ski.features.forEach(f => {
+    const pr = f.properties, cs = f.geometry.coordinates, pt = cs[0][Math.floor(cs[0].length / 2)];
+    if (pr.name) GZ.push(prepGz({ type: 'skitour', name: pr.name, region: ski.area || '', lat: pt[1], lng: pt[0],
+      ap: `OSM ski-tour segment${pr.difficulty ? ' · ' + (SKI_DIFF[pr.difficulty] || pr.difficulty) : ''}`,
+      k: 'skin track ski tour', data: true, len: pr.length_m, bbox: lineBbox(cs.flat()) }));
+    fc.features.push(f);
+  });
   fc.features.forEach(f => {
+    if (f.properties.kind === 'skitour') return;
       const pr = f.properties, g = f.geometry;
       const pt = g.type === 'Point' ? g.coordinates : g.coordinates[0][Math.floor(g.coordinates[0].length / 2)];
       GZ.push(prepGz({ type: pr.kind === 'trailhead' ? 'trailhead' : 'approach', name: pr.name, region: fc.area || '',
@@ -1013,7 +1029,7 @@ const apprData = fetch('data/approaches.geojson').then(r => r.json()).then(fc =>
         bbox: g.type === 'MultiLineString' ? lineBbox(g.coordinates.flat()) : null }));
   });
   return fc;
-}).catch(() => null);   // approaches file missing (e.g. page opened as a local file)
+});   // data files missing (e.g. page opened as a local file) → null
 async function loadApproaches() {
   const fc = await apprData;
   if (fc) map.getSource('appr').setData(fc);
@@ -1024,7 +1040,7 @@ function lineBbox(cs) {
   return [[w, s], [e, n]];
 }
 function applyAppr() {
-  ['appr-halo', 'appr-line', 'appr-th'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(apprOn)));
+  ['appr-halo', 'appr-line', 'ski-halo', 'ski-line', 'appr-th'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(apprOn)));
   LS.set('appr', apprOn);
 }
 
@@ -1086,7 +1102,7 @@ function choosePlace(p) {
   sIn.value = p.name;
   sIn.blur();
   if (window.wbsSyncPlace && p.type !== 'trailhead') wbsSyncPlace(p.name.split(/ & | \(/)[0]);
-  if (p.bbox) map.fitBounds(p.bbox, { maxZoom: p.type === 'approach' ? 14.5 : 13, padding: 60, pitch: map.getPitch(), bearing: map.getBearing() });
+  if (p.bbox) map.fitBounds(p.bbox, { maxZoom: (p.type === 'approach' || p.type === 'skitour') ? 14.5 : 13, padding: 60, pitch: map.getPitch(), bearing: map.getBearing() });
   else map.flyTo({ center: [p.lng, p.lat], zoom: TYPE_ZOOM[p.type] || 12.5, essential: true });
   if (placePopup) placePopup.remove();
   if (p.type !== 'place') {
@@ -1237,12 +1253,15 @@ map.on('click', async e => {
   if (drawMode) { route.push(ll); renderRoute(); return; }
   if (popup) popup.remove();
   let head = '';
-  const layers = [...(apprOn ? ['appr-th', 'appr-line'] : []), ...(osmOn ? ['osm-th', 'osm-routes'] : [])];
+  const layers = [...(apprOn ? ['appr-th', 'ski-line', 'appr-line'] : []), ...(osmOn ? ['osm-th', 'osm-routes'] : [])];
   if (layers.length) {
     const p = e.point, hit = map.queryRenderedFeatures([[p.x - 6, p.y - 6], [p.x + 6, p.y + 6]], { layers })[0];
     if (hit) {
-      const pr = hit.properties, curated = hit.layer.id.startsWith('appr');
-      const sub = curated ? (pr.kind === 'trailhead' ? 'Trailhead' : `Approach · ${fmtDist(+pr.length_m)}`) : OSM_KIND[pr.kind];
+      const pr = hit.properties, curated = hit.layer.id.startsWith('appr') || hit.layer.id === 'ski-line';
+      const sub = !curated ? OSM_KIND[pr.kind]
+        : pr.kind === 'trailhead' ? 'Trailhead'
+        : pr.kind === 'skitour' ? `Ski-tour segment${pr.difficulty ? ' · ' + (SKI_DIFF[pr.difficulty] || pr.difficulty) : ''} · ${fmtDist(+pr.length_m)}`
+        : `Approach · ${fmtDist(+pr.length_m)}`;
       head = `<div class="tpop"><b>${esc(pr.name || 'Unnamed')}</b><br><small>${sub} · OpenStreetMap</small>`
         + (pr.note ? `<br>${esc(pr.note)}` : '') + '</div><hr style="border:0;border-top:1px solid #ddd;margin:6px 0">';
     }
@@ -1657,7 +1676,7 @@ map.on('load', () => {
   at.addEventListener('change', () => { apprOn = at.checked; applyAppr(); });
   applyAppr();
   loadApproaches();
-  ['osm-th', 'osm-routes', 'appr-th', 'appr-line'].forEach(id => {
+  ['osm-th', 'osm-routes', 'appr-th', 'appr-line', 'ski-line'].forEach(id => {
     map.on('mouseenter', id, () => { if (!drawMode) map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
   });
