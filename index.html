@@ -243,6 +243,16 @@
         <span class="muted"><span style="display:inline-block;width:14px;height:3px;background:#ea580c;vertical-align:middle;border-radius:2px"></span> Timp approaches <span style="display:inline-block;width:14px;height:0;border-top:3px dashed #0e7490;vertical-align:middle;margin-left:6px"></span> Ski tours</span>
       </div>
       <div class="row">
+        <label class="lbl">Peaks</label>
+        <input id="peakToggle" type="checkbox">
+        <span class="muted">▲ names &amp; elevations (Wasatch)</span>
+      </div>
+      <div class="row">
+        <label class="lbl">Ski areas</label>
+        <input id="skiToggle" type="checkbox">
+        <span class="muted"><span style="display:inline-block;width:14px;height:0;border-top:2px dashed #1d4ed8;vertical-align:middle"></span> resort boundaries &amp; lifts (Utah)</span>
+      </div>
+      <div class="row">
         <label class="lbl">3D relief</label>
         <input id="exag" type="range" min="1" max="2" step="0.1">
         <span id="exagVal" class="muted" style="width:28px"></span>
@@ -361,6 +371,12 @@ function simplify(pts, tol) {
 
 let units = LS.get('units', (navigator.language || '').toLowerCase() === 'en-us' ? 'imperial' : 'metric');
 const fmtElev = m => units === 'imperial' ? `${Math.round(m * 3.28084).toLocaleString()} ft` : `${Math.round(m).toLocaleString()} m`;
+function peakText() {
+  const ele = units === 'imperial'
+    ? ['number-format', ['round', ['*', ['get', 'ele_m'], 3.28084]], {}]
+    : ['number-format', ['round', ['get', 'ele_m']], {}];
+  return ['format', ['get', 'name'], {}, '\n', {}, ['concat', ele, units === 'imperial' ? ' ft' : ' m'], { 'font-scale': 0.85 }];
+}
 const fmtDist = m => units === 'imperial' ? `${(m / 1609.344).toFixed(2)} mi` : `${(m / 1000).toFixed(2)} km`;
 const fmtShortDist = m => units === 'imperial'
   ? (m < 1609 ? `${Math.round(m * 3.28084).toLocaleString()} ft` : fmtDist(m))
@@ -604,6 +620,7 @@ const map = new maplibregl.Map({
   attributionControl: { compact: true },
   style: {
     version: 8,
+    glyphs: 'https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf',
     sources: {
       topo: { type: 'raster', tileSize: 256, maxzoom: 17,
         tiles: ['a', 'b', 'c'].map(s => `https://${s}.tile.opentopomap.org/{z}/{x}/{y}.png`),
@@ -620,6 +637,11 @@ const map = new maplibregl.Map({
       overlay: { type: 'raster', tileSize: 256, maxzoom: 15, tiles: [overlayUrl()] },
       zones: { type: 'geojson', data: EMPTY },
       osm: { type: 'geojson', data: EMPTY, attribution: 'Trailheads &amp; ski routes &copy; OpenStreetMap contributors' },
+      peaks: { type: 'geojson', data: EMPTY, attribution: 'Peaks &amp; ski areas &copy; OpenStreetMap contributors (ODbL)' },
+      skiareas: { type: 'geojson', data: EMPTY },
+      skilabels: { type: 'geojson', data: EMPTY },
+      lifts: { type: 'geojson', data: EMPTY },
+      liftends: { type: 'geojson', data: EMPTY },
       appr: { type: 'geojson', data: EMPTY, attribution: 'Approaches &copy; OpenStreetMap contributors (ODbL)' },
       route: { type: 'geojson', data: EMPTY },
     },
@@ -634,6 +656,9 @@ const map = new maplibregl.Map({
         paint: { 'raster-opacity': state.opacity, 'raster-fade-duration': 0 } },
       { id: 'zones', type: 'line', source: 'zones', layout: { visibility: vis(state.terr === 'danger') },
         paint: { 'line-color': ['get', 'color'], 'line-width': 2.5, 'line-dasharray': [3, 2], 'line-opacity': 0.9 } },
+      { id: 'ski-fill', type: 'fill', source: 'skiareas', paint: { 'fill-color': '#2563eb', 'fill-opacity': 0.08 } },
+      { id: 'ski-outline', type: 'line', source: 'skiareas',
+        paint: { 'line-color': '#1d4ed8', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1, 14, 2.5], 'line-dasharray': [3, 2], 'line-opacity': 0.85 } },
       { id: 'osm-routes-halo', type: 'line', source: 'osm', filter: ['==', ['geometry-type'], 'LineString'],
         layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.7 } },
       { id: 'osm-routes', type: 'line', source: 'osm', filter: ['==', ['geometry-type'], 'LineString'],
@@ -652,6 +677,30 @@ const map = new maplibregl.Map({
       { id: 'appr-th', type: 'circle', source: 'appr', filter: ['==', ['get', 'kind'], 'trailhead'],
         paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5, 14, 8], 'circle-color': '#9a3412',
                  'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 } },
+      { id: 'lift-halo', type: 'line', source: 'lifts', minzoom: 10,
+        paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 15, 5], 'line-opacity': 0.85 } },
+      { id: 'lift-line', type: 'line', source: 'lifts', minzoom: 10,
+        paint: { 'line-color': '#111827', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1, 15, 2.2] } },
+      { id: 'lift-end', type: 'circle', source: 'liftends', minzoom: 12,
+        paint: { 'circle-radius': 3, 'circle-color': '#111827', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.2 } },
+      { id: 'lift-label', type: 'symbol', source: 'lifts', minzoom: 13,
+        layout: { 'text-field': ['coalesce', ['get', 'name'], ''], 'text-font': ['Noto Sans Medium'], 'text-size': 11,
+                  'symbol-placement': 'line-center', 'text-offset': [0, -0.8] },
+        paint: { 'text-color': '#111827', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 } },
+      { id: 'ski-label', type: 'symbol', source: 'skilabels', minzoom: 9,
+        layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 9, 11, 14, 14],
+                  'text-transform': 'uppercase', 'text-letter-spacing': 0.08, 'symbol-placement': 'point' },
+        paint: { 'text-color': '#1e3a8a', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } },
+      { id: 'peak-icon', type: 'symbol', source: 'peaks', minzoom: 9,
+        filter: ['any', ['>=', ['zoom'], 12], ['>=', ['get', 'ele_m'], 3200]],
+        layout: { 'text-field': '▲', 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-allow-overlap': true,
+                  'symbol-sort-key': ['-', ['get', 'ele_m']] },
+        paint: { 'text-color': '#3f2a14', 'text-halo-color': '#ffffff', 'text-halo-width': 1 } },
+      { id: 'peak-label', type: 'symbol', source: 'peaks', minzoom: 9,
+        filter: ['any', ['>=', ['zoom'], 12], ['>=', ['get', 'ele_m'], 3200]],
+        layout: { 'text-field': peakText(), 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 9, 10.5, 14, 13],
+                  'text-anchor': 'top', 'text-offset': [0, 0.6], 'text-max-width': 9, 'symbol-sort-key': ['-', ['get', 'ele_m']] },
+        paint: { 'text-color': '#3f2a14', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } },
       { id: 'route-halo', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.85 } },
       { id: 'route-line', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' },
@@ -997,8 +1046,8 @@ addGz('tour', [
   ['Zopkios Ridge', 'Coquihalla · British Columbia', 49.62, -121.10, 'Zopkios rest area, Coquihalla Hwy 5'],
 ]);
 
-const TYPE_LABEL = { zone: 'Area', pass: 'Pass', tour: 'Tour', trailhead: 'Trailhead', osmtour: 'Ski route', approach: 'Approach', skitour: 'Ski tour' };
-const TYPE_ZOOM = { zone: 11.5, pass: 12.5, tour: 13, trailhead: 14, osmtour: 13, approach: 13, skitour: 14.5 };
+const TYPE_LABEL = { zone: 'Area', pass: 'Pass', tour: 'Tour', trailhead: 'Trailhead', osmtour: 'Ski route', approach: 'Approach', skitour: 'Ski tour', peak: 'Peak', skiarea: 'Ski area' };
+const TYPE_ZOOM = { zone: 11.5, pass: 12.5, tour: 13, trailhead: 14, osmtour: 13, approach: 13, skitour: 14.5, peak: 13.5, skiarea: 13 };
 const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   .replace(/\bmount\b|\bmt\b\.?/g, 'mt').replace(/\bst\b\.?|\bsaint\b/g, 'st').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const words = s => norm(s).split(' ').filter(Boolean);
@@ -1006,9 +1055,26 @@ const prepGz = p => { p.nw = words(p.name); p.rw = words(p.region); p.kw = words
 GZ.forEach(prepGz);
 
 /* ---------- curated approaches (data/approaches.geojson, built from OpenStreetMap trail geometry) ---------- */
-let apprOn = LS.get('appr', true);
-// Fetch right away so approaches are searchable before the map finishes loading tiles.
 const getJson = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
+let apprOn = LS.get('appr', true);
+let peaksOn = LS.get('peaks', true), skiOn = LS.get('skiareas', true);
+const peakData = getJson('data/peaks.geojson').then(fc => {
+  if (fc) fc.features.forEach(f => { const [lng, lat] = f.geometry.coordinates;
+    GZ.push(prepGz({ type: 'peak', name: f.properties.name, region: fc.area || '', lat, lng, ap: `Summit ${fmtElev(f.properties.ele_m)}`, k: 'peak summit mountain', data: true, ele: f.properties.ele_m })); });
+  return fc;
+});
+const skiData = getJson('data/skiareas.geojson').then(fc => {
+  if (fc) fc.features.forEach(f => { const b = f.properties.bbox;
+    GZ.push(prepGz({ type: 'skiarea', name: f.properties.name, region: 'Utah', lat: (b[1] + b[3]) / 2, lng: (b[0] + b[2]) / 2,
+      ap: f.properties.note || 'Ski area boundary', k: 'ski area resort', data: true, bbox: [[b[0], b[1]], [b[2], b[3]]] })); });
+  return fc;
+});
+function applyPeaks() {
+  ['peak-icon', 'peak-label'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(peaksOn)));
+  ['ski-fill', 'ski-outline', 'ski-label', 'lift-halo', 'lift-line', 'lift-end', 'lift-label'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(skiOn)));
+  LS.set('peaks', peaksOn); LS.set('skiareas', skiOn);
+}
+// Fetch right away so approaches are searchable before the map finishes loading tiles.
 const SKI_DIFF = { novice: 'Novice', easy: 'Easy', intermediate: 'Intermediate', advanced: 'Advanced', expert: 'Expert', freeride: 'Freeride', extreme: 'Extreme' };
 const apprData = Promise.all([getJson('data/approaches.geojson'), getJson('data/skitours.geojson')]).then(([fc, ski]) => {
   if (!fc && !ski) return null;
@@ -1106,7 +1172,8 @@ function choosePlace(p) {
   else map.flyTo({ center: [p.lng, p.lat], zoom: TYPE_ZOOM[p.type] || 12.5, essential: true });
   if (placePopup) placePopup.remove();
   if (p.type !== 'place') {
-    const approx = p.osm || p.data ? '<br><small>Geometry from OpenStreetMap. Summer trail line; winter skin tracks often differ.</small>'
+    const approx = (p.type === 'peak' || p.type === 'skiarea') ? '<br><small>From OpenStreetMap.</small>'
+      : p.osm || p.data ? '<br><small>Geometry from OpenStreetMap. Summer trail line; winter skin tracks often differ.</small>'
       : '<br><small>Approximate location. Check the approach on the map before you go.</small>';
     const detail = p.data ? (p.len ? `<br>${fmtDist(p.len)} · ${esc(p.ap)}` : `<br>${esc(p.ap)}`) : (p.ap ? `<br>Approach: ${esc(p.ap)}` : '');
     placePopup = new maplibregl.Popup({ maxWidth: '260px' }).setLngLat([p.lng, p.lat])
@@ -1253,12 +1320,13 @@ map.on('click', async e => {
   if (drawMode) { route.push(ll); renderRoute(); return; }
   if (popup) popup.remove();
   let head = '';
-  const layers = [...(apprOn ? ['appr-th', 'ski-line', 'appr-line'] : []), ...(osmOn ? ['osm-th', 'osm-routes'] : [])];
+  const layers = [...(skiOn ? ['lift-line'] : []), ...(apprOn ? ['appr-th', 'ski-line', 'appr-line'] : []), ...(osmOn ? ['osm-th', 'osm-routes'] : [])];
   if (layers.length) {
     const p = e.point, hit = map.queryRenderedFeatures([[p.x - 6, p.y - 6], [p.x + 6, p.y + 6]], { layers })[0];
     if (hit) {
       const pr = hit.properties, curated = hit.layer.id.startsWith('appr') || hit.layer.id === 'ski-line';
-      const sub = !curated ? OSM_KIND[pr.kind]
+      const sub = hit.layer.id === 'lift-line' ? `${pr.type}${pr.seats ? ` · ${pr.seats} seats` : ''} · ${fmtDist(+pr.length_m)}`
+        : !curated ? OSM_KIND[pr.kind]
         : pr.kind === 'trailhead' ? 'Trailhead'
         : pr.kind === 'skitour' ? `Ski-tour segment${pr.difficulty ? ' · ' + (SKI_DIFF[pr.difficulty] || pr.difficulty) : ''} · ${fmtDist(+pr.length_m)}`
         : `Approach · ${fmtDist(+pr.length_m)}`;
@@ -1650,6 +1718,7 @@ $('#saveBtn').addEventListener('click', () => {
 segInit($('#unitSeg'), units, v => {
   units = v; LS.set('units', v);
   scaleCtl.setUnit(v); renderStats(); drawProfile(); renderSaved();
+  if (map.getLayer('peak-label')) map.setLayoutProperty('peak-label', 'text-field', peakText());
 });
 $('#collapse').addEventListener('click', () => {
   const p = $('#panel');
@@ -1674,9 +1743,32 @@ map.on('load', () => {
   const at = $('#apprToggle');
   at.checked = apprOn;
   at.addEventListener('change', () => { apprOn = at.checked; applyAppr(); });
+  const pt = $('#peakToggle'), st = $('#skiToggle');
+  pt.checked = peaksOn; st.checked = skiOn;
+  pt.addEventListener('change', () => { peaksOn = pt.checked; applyPeaks(); });
+  st.addEventListener('change', () => { skiOn = st.checked; applyPeaks(); });
+  applyPeaks();
+  peakData.then(fc => fc && map.getSource('peaks').setData(fc));
+  getJson('data/lifts.geojson').then(fc => {
+    if (!fc) return;
+    map.getSource('lifts').setData(fc);
+    map.getSource('liftends').setData({ type: 'FeatureCollection', features: fc.features.flatMap(f => {
+      const c = f.geometry.coordinates;
+      return [c[0], c[c.length - 1]].map(pt => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: pt } }));
+    }) });
+  });
+  skiData.then(fc => {
+    if (!fc) return;
+    map.getSource('skiareas').setData(fc);
+    // one label per area, at the middle of its boundary box (polygon labels repeat on every tile)
+    map.getSource('skilabels').setData({ type: 'FeatureCollection', features: fc.features.map(f => {
+      const b = f.properties.bbox;
+      return { type: 'Feature', properties: { name: f.properties.name }, geometry: { type: 'Point', coordinates: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2] } };
+    }) });
+  });
   applyAppr();
   loadApproaches();
-  ['osm-th', 'osm-routes', 'appr-th', 'appr-line', 'ski-line'].forEach(id => {
+  ['osm-th', 'osm-routes', 'appr-th', 'appr-line', 'ski-line', 'lift-line'].forEach(id => {
     map.on('mouseenter', id, () => { if (!drawMode) map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
   });

@@ -14,6 +14,10 @@ A personal backcountry ski map, packaged as a single page (`index.html`) with no
 - **Search:** ski zones, passes and tours around the western US and Canada, plus OpenStreetMap place search.
 - **Timpanogos approaches:** trails and trailheads from OpenStreetMap, stored in `data/approaches.geojson`.
 - **Wasatch ski-tour segments:** 15 OpenStreetMap ski-tour lines (`piste:type=skitour`) in `data/skitours.geojson`, drawn as dashed teal lines.
+- **Peaks:** 399 named Wasatch peaks with elevations (`data/peaks.geojson`), labelled in ft or m.
+- **Ski areas:** 18 Utah resort boundaries (`data/skiareas.geojson`).
+- **Lifts:** 214 Utah lift lines (`data/lifts.geojson`), named and typed.
+  - Both come from OpenStreetMap and can be searched by name.
 - **Live OSM trailheads and ski-tour routes:** loaded from the Overpass API.
 - **"WBS map" button:** shows the [Wasatch Backcountry Skiing](https://wbskiing.com) map live in a side panel. That map is © Steve Achelis, and none of its data is copied into this repo.
 
