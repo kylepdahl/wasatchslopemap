@@ -18,6 +18,10 @@ A personal backcountry ski map, packaged as a single page (`index.html`) with no
 - **Ski areas:** 18 Utah resort boundaries (`data/skiareas.geojson`).
 - **Lifts:** 214 Utah lift lines (`data/lifts.geojson`), named and typed.
   - Both come from OpenStreetMap and can be searched by name.
+- **Tours '76 (optional layer, off by default):** 162 approach and run lines for 66 tours from the 1976 guidebook *Wasatch Tours* (Kelner & Hanscom), in `data/wasatch_tours_1976.geojson`.
+  - Colours: red = approach, blue = run, purple = tour or out-and-back, dotted gray = reference only (Stairs Gulch, which the book advises against).
+  - Click a line for the book's notes, distance and gain. Tour names are searchable, and choosing one turns the layer on.
+  - The lines were reconstructed from the book's text and placed on terrain data. They're approximate (typically within 100–300 m), not GPS tracks, and 1976 access, roads and lifts have changed.
 - **Live OSM trailheads and ski-tour routes:** loaded from the Overpass API.
 - **"WBS map" button:** shows the [Wasatch Backcountry Skiing](https://wbskiing.com) map live in a side panel. That map is © Steve Achelis, and none of its data is copied into this repo.
 

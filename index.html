@@ -253,6 +253,11 @@
         <span class="muted"><span style="display:inline-block;width:14px;height:0;border-top:2px dashed #1d4ed8;vertical-align:middle"></span> resort boundaries &amp; lifts (Utah)</span>
       </div>
       <div class="row">
+        <label class="lbl">Tours '76</label>
+        <input id="wt76Toggle" type="checkbox">
+        <span class="muted" title="Routes reconstructed from Wasatch Tours (Kelner &amp; Hanscom, 1976). Approximate.">Wasatch Tours guide: <span style="display:inline-block;width:12px;height:3px;background:#dc2626;vertical-align:middle;border-radius:2px"></span> up <span style="display:inline-block;width:12px;height:3px;background:#2563eb;vertical-align:middle;border-radius:2px;margin-left:4px"></span> down <span style="display:inline-block;width:12px;height:3px;background:#a21caf;vertical-align:middle;border-radius:2px;margin-left:4px"></span> tour</span>
+      </div>
+      <div class="row">
         <label class="lbl">3D relief</label>
         <input id="exag" type="range" min="1" max="2" step="0.1">
         <span id="exagVal" class="muted" style="width:28px"></span>
@@ -643,6 +648,7 @@ const map = new maplibregl.Map({
       lifts: { type: 'geojson', data: EMPTY },
       liftends: { type: 'geojson', data: EMPTY },
       appr: { type: 'geojson', data: EMPTY, attribution: 'Approaches &copy; OpenStreetMap contributors (ODbL)' },
+      wt76: { type: 'geojson', data: EMPTY, attribution: 'Tours \'76: after <i>Wasatch Tours</i> (Kelner &amp; Hanscom, 1976), approximate' },
       route: { type: 'geojson', data: EMPTY },
     },
     layers: [
@@ -677,6 +683,19 @@ const map = new maplibregl.Map({
       { id: 'appr-th', type: 'circle', source: 'appr', filter: ['==', ['get', 'kind'], 'trailhead'],
         paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5, 14, 8], 'circle-color': '#9a3412',
                  'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 } },
+      { id: 'wt76-halo', type: 'line', source: 'wt76', layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 14, 6], 'line-opacity': 0.75 } },
+      { id: 'wt76-line', type: 'line', source: 'wt76', filter: ['!=', ['get', 'kind'], 'reference'],
+        layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': ['match', ['get', 'kind'], 'approach', '#dc2626', 'run', '#2563eb', '#a21caf'],
+                 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.5, 14, 3.2], 'line-opacity': 0.9 } },
+      { id: 'wt76-ref', type: 'line', source: 'wt76', filter: ['==', ['get', 'kind'], 'reference'],
+        layout: { visibility: 'none', 'line-join': 'round' },
+        paint: { 'line-color': '#4b5563', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.5, 14, 3], 'line-dasharray': [1, 1.5] } },
+      { id: 'wt76-label', type: 'symbol', source: 'wt76', minzoom: 13,
+        layout: { visibility: 'none', 'text-field': ['get', 'tour'], 'text-font': ['Noto Sans Medium'], 'text-size': 11,
+                  'symbol-placement': 'line-center', 'text-offset': [0, -0.8] },
+        paint: { 'text-color': '#374151', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 } },
       { id: 'lift-halo', type: 'line', source: 'lifts', minzoom: 10,
         paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 15, 5], 'line-opacity': 0.85 } },
       { id: 'lift-line', type: 'line', source: 'lifts', minzoom: 10,
@@ -1046,8 +1065,8 @@ addGz('tour', [
   ['Zopkios Ridge', 'Coquihalla · British Columbia', 49.62, -121.10, 'Zopkios rest area, Coquihalla Hwy 5'],
 ]);
 
-const TYPE_LABEL = { zone: 'Area', pass: 'Pass', tour: 'Tour', trailhead: 'Trailhead', osmtour: 'Ski route', approach: 'Approach', skitour: 'Ski tour', peak: 'Peak', skiarea: 'Ski area' };
-const TYPE_ZOOM = { zone: 11.5, pass: 12.5, tour: 13, trailhead: 14, osmtour: 13, approach: 13, skitour: 14.5, peak: 13.5, skiarea: 13 };
+const TYPE_LABEL = { zone: 'Area', pass: 'Pass', tour: 'Tour', trailhead: 'Trailhead', osmtour: 'Ski route', approach: 'Approach', skitour: 'Ski tour', peak: 'Peak', skiarea: 'Ski area', wt76: "Tours '76" };
+const TYPE_ZOOM = { zone: 11.5, pass: 12.5, tour: 13, trailhead: 14, osmtour: 13, approach: 13, skitour: 14.5, peak: 13.5, skiarea: 13, wt76: 13 };
 const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   .replace(/\bmount\b|\bmt\b\.?/g, 'mt').replace(/\bst\b\.?|\bsaint\b/g, 'st').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const words = s => norm(s).split(' ').filter(Boolean);
@@ -1069,6 +1088,30 @@ const skiData = getJson('data/skiareas.geojson').then(fc => {
       ap: f.properties.note || 'Ski area boundary', k: 'ski area resort', data: true, bbox: [[b[0], b[1]], [b[2], b[3]]] })); });
   return fc;
 });
+/* ---------- Wasatch Tours (1976) guidebook routes, reconstructed (data/wasatch_tours_1976.geojson) ---------- */
+let wt76On = LS.get('wt76', false);
+const WT76_KIND = { approach: 'Approach', run: 'Run', tour: 'Tour', reference: 'Reference only (not a book route)' };
+const wt76Data = getJson('data/wasatch_tours_1976.geojson').then(fc => {
+  if (!fc) return null;
+  const seen = new Map();   // one search entry per tour, spanning all its approaches and runs
+  fc.features.forEach(f => {
+    const pr = f.properties, cs = f.geometry.coordinates;
+    const e = seen.get(pr.tour);
+    if (e) { e.cs.push(...cs); e.n++; return; }
+    seen.set(pr.tour, { cs: [...cs], n: 1, ch: pr.chapter });
+  });
+  seen.forEach((v, tour) => {
+    const bb = lineBbox(v.cs);
+    GZ.push(prepGz({ type: 'wt76', name: tour, region: 'Wasatch Tours 1976', lat: (bb[0][1] + bb[1][1]) / 2, lng: (bb[0][0] + bb[1][0]) / 2,
+      ap: `${v.ch.replace(/^Ch\d+ /, '')} · ${v.n} line${v.n > 1 ? 's' : ''} from the 1976 guide`, k: 'ski tour guidebook 1976 wasatch tours kelner', data: true, bbox: bb }));
+  });
+  return fc;
+});
+function applyWt76() {
+  ['wt76-halo', 'wt76-line', 'wt76-ref', 'wt76-label'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(wt76On)));
+  LS.set('wt76', wt76On);
+  const t = $('#wt76Toggle'); if (t) t.checked = wt76On;
+}
 function applyPeaks() {
   ['peak-icon', 'peak-label'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(peaksOn)));
   ['ski-fill', 'ski-outline', 'ski-label', 'lift-halo', 'lift-line', 'lift-end', 'lift-label'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(skiOn)));
@@ -1168,11 +1211,13 @@ function choosePlace(p) {
   sIn.value = p.name;
   sIn.blur();
   if (window.wbsSyncPlace && p.type !== 'trailhead') wbsSyncPlace(p.name.split(/ & | \(/)[0]);
+  if (p.type === 'wt76' && !wt76On) { wt76On = true; applyWt76(); }
   if (p.bbox) map.fitBounds(p.bbox, { maxZoom: (p.type === 'approach' || p.type === 'skitour') ? 14.5 : 13, padding: 60, pitch: map.getPitch(), bearing: map.getBearing() });
   else map.flyTo({ center: [p.lng, p.lat], zoom: TYPE_ZOOM[p.type] || 12.5, essential: true });
   if (placePopup) placePopup.remove();
   if (p.type !== 'place') {
-    const approx = (p.type === 'peak' || p.type === 'skiarea') ? '<br><small>From OpenStreetMap.</small>'
+    const approx = p.type === 'wt76' ? '<br><small>Reconstructed from the 1976 guidebook text. Approximate; click a line for details.</small>'
+      : (p.type === 'peak' || p.type === 'skiarea') ? '<br><small>From OpenStreetMap.</small>'
       : p.osm || p.data ? '<br><small>Geometry from OpenStreetMap. Summer trail line; winter skin tracks often differ.</small>'
       : '<br><small>Approximate location. Check the approach on the map before you go.</small>';
     const detail = p.data ? (p.len ? `<br>${fmtDist(p.len)} · ${esc(p.ap)}` : `<br>${esc(p.ap)}`) : (p.ap ? `<br>Approach: ${esc(p.ap)}` : '');
@@ -1320,10 +1365,18 @@ map.on('click', async e => {
   if (drawMode) { route.push(ll); renderRoute(); return; }
   if (popup) popup.remove();
   let head = '';
-  const layers = [...(skiOn ? ['lift-line'] : []), ...(apprOn ? ['appr-th', 'ski-line', 'appr-line'] : []), ...(osmOn ? ['osm-th', 'osm-routes'] : [])];
+  const layers = [...(skiOn ? ['lift-line'] : []), ...(apprOn ? ['appr-th', 'ski-line', 'appr-line'] : []), ...(osmOn ? ['osm-th', 'osm-routes'] : []),
+    ...(wt76On ? ['wt76-line', 'wt76-ref'] : [])];
   if (layers.length) {
     const p = e.point, hit = map.queryRenderedFeatures([[p.x - 6, p.y - 6], [p.x + 6, p.y + 6]], { layers })[0];
-    if (hit) {
+    if (hit && hit.layer.id.startsWith('wt76')) {
+      const pr = hit.properties;
+      head = `<div class="tpop"><b>${esc(pr.tour)}</b><br><small>${WT76_KIND[pr.kind] || pr.kind} · ${esc(pr.chapter)}</small>`
+        + `<br>${esc(pr.label)}<br>${fmtDist(+pr.length_m)} · +${fmtElev(+pr.gain_m)} / −${fmtElev(+pr.loss_m)}`
+        + (pr.note ? `<br><small>Book: ${esc(pr.note)}</small>` : '')
+        + '<br><small>Reconstructed from <i>Wasatch Tours</i> (1976). Approximate line, not a GPS track; access and lifts have changed.</small>'
+        + '</div><hr style="border:0;border-top:1px solid #ddd;margin:6px 0">';
+    } else if (hit) {
       const pr = hit.properties, curated = hit.layer.id.startsWith('appr') || hit.layer.id === 'ski-line';
       const sub = hit.layer.id === 'lift-line' ? `${pr.type}${pr.seats ? ` · ${pr.seats} seats` : ''} · ${fmtDist(+pr.length_m)}`
         : !curated ? OSM_KIND[pr.kind]
@@ -1749,6 +1802,11 @@ map.on('load', () => {
   st.addEventListener('change', () => { skiOn = st.checked; applyPeaks(); });
   applyPeaks();
   peakData.then(fc => fc && map.getSource('peaks').setData(fc));
+  const wt = $('#wt76Toggle');
+  wt.checked = wt76On;
+  wt.addEventListener('change', () => { wt76On = wt.checked; applyWt76(); });
+  applyWt76();
+  wt76Data.then(fc => fc && map.getSource('wt76').setData(fc));
   getJson('data/lifts.geojson').then(fc => {
     if (!fc) return;
     map.getSource('lifts').setData(fc);
