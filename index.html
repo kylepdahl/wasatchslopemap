@@ -2,7 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17202a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Slope Map">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>Backcountry Ski Map</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css">
 <style>
@@ -176,10 +184,17 @@
 
   @media (max-width: 760px) {
     #app { flex-direction: column; }
-    #panel { width: 100%; max-height: 48vh; border-left: 0; border-top: 1px solid var(--border); }
-    #panel.collapsed { max-height: 52px; overflow: hidden; }
-    #collapse { display: inline-block; }
-    #wbs { border-left: 0; border-top: 1px solid var(--border); }
+    #panel { width: 100%; max-height: 62vh; border-left: 0; border-top: 1px solid var(--border);
+             padding-bottom: env(safe-area-inset-bottom); transition: max-height .2s ease; }
+    /* collapsed: just the title bar and the search box */
+    #panel.collapsed { max-height: calc(112px + env(safe-area-inset-bottom)); overflow: hidden; }
+    .ph { padding: 8px 12px 4px; cursor: pointer; }
+    #collapse { display: inline-block; min-width: 44px; min-height: 36px; }
+    #wbs { border-left: 0; border-top: 1px solid var(--border); max-height: 45vh; }
+    #wbs .wh .sp { display: none; }
+    input, select, textarea { font-size: 16px !important; }   /* stops iOS zooming in on focus */
+    .viewbtn { top: max(10px, env(safe-area-inset-top)); }
+    .maplibregl-ctrl-top-left { padding-top: env(safe-area-inset-top); }
   }
 </style>
 </head>
@@ -1207,6 +1222,7 @@ function setActive(i) {
 }
 function hideSugg() { sBox.hidden = true; sIn.setAttribute('aria-expanded', 'false'); }
 function choosePlace(p) {
+  if (isPhone()) setPanel(true);
   hideSugg();
   sIn.value = p.name;
   sIn.blur();
@@ -1334,6 +1350,7 @@ function persistRoute() { LS.set('current', route.map(p => [+p.lat.toFixed(6), +
 
 function setDraw(on) {
   drawMode = on;
+  if (on && isPhone()) setPanel(true);
   $('#map').classList.toggle('drawing', on);
   const b = $('#drawBtn');
   b.textContent = on ? 'Done drawing' : (route.length ? 'Add points' : 'Draw route');
@@ -1773,12 +1790,23 @@ segInit($('#unitSeg'), units, v => {
   scaleCtl.setUnit(v); renderStats(); drawProfile(); renderSaved();
   if (map.getLayer('peak-label')) map.setLayoutProperty('peak-label', 'text-field', peakText());
 });
-$('#collapse').addEventListener('click', () => {
+const isPhone = () => matchMedia('(max-width: 760px)').matches;
+function setPanel(collapsed) {
   const p = $('#panel');
-  p.classList.toggle('collapsed');
-  $('#collapse').textContent = p.classList.contains('collapsed') ? '▴' : '▾';
-  setTimeout(() => map.resize(), 50);
-});
+  p.classList.toggle('collapsed', collapsed);
+  $('#collapse').textContent = collapsed ? '▴' : '▾';
+  $('#collapse').setAttribute('aria-expanded', String(!collapsed));
+  if (collapsed) p.scrollTop = 0;
+  setTimeout(() => map.resize(), 220);
+}
+$('#collapse').addEventListener('click', e => { e.stopPropagation(); setPanel(!$('#panel').classList.contains('collapsed')); });
+$('.ph').addEventListener('click', () => { if (isPhone()) setPanel(!$('#panel').classList.contains('collapsed')); });
+if (isPhone()) {
+  setPanel(true);   // phones start with the map big and the panel tucked away
+  // the credits box starts open on small screens and covers the map; start it closed
+  map.once('load', () => document.querySelectorAll('.maplibregl-ctrl-attrib.maplibregl-compact-show')
+    .forEach(el => { el.classList.remove('maplibregl-compact-show'); el.removeAttribute('open'); }));
+}
 
 map.on('load', () => {
   segInit($('#terrSeg'), state.terr, v => { state.terr = v; applyTerrain(); });

@@ -27,13 +27,31 @@ A personal backcountry ski map, packaged as a single page (`index.html`) with no
 
 ## Run it
 
-The page has to be served over HTTP (it fetches the GeoJSON file), so opening it as a file won't work:
+The page has to be served over HTTP (it fetches the GeoJSON files), so opening it as a file won't work. From this folder:
 
 ```bash
-python3 -m http.server 8765
+python3 serve.py
 ```
 
-Then open http://localhost:8765.
+Then open http://localhost:8765. `serve.py` tells the browser not to cache, so a normal refresh always shows your latest edits.
+
+## On your phone
+
+The layout adapts to phones:
+- the map fills the screen and the controls tuck into a bottom bar (tap the title to open it)
+- the panel closes itself when you pick a search result or start drawing a route
+
+To use it like an app, open the hosted link and choose **Add to Home Screen** (Safari share menu, or Chrome's ⋮ menu). GPS ("show my location") only works on the hosted https link, not on localhost from another device.
+
+## Hosting on GitHub Pages
+
+The site is plain static files with relative paths, so GitHub Pages can serve it as is:
+1. Turn it on: **Settings → Pages → Build and deployment → Deploy from a branch → `main` / root**. Only a repo admin can do this.
+2. It appears at `https://<owner>.github.io/wasatchslopemap/` and updates on every push to `main`.
+
+Two things to know:
+- GitHub Pages on a private repo needs a paid plan (Pro, Team or Enterprise), unless the repo is made public.
+- A Pages site is public to anyone with the link, even when the repo is private (except on Enterprise Cloud with private Pages).
 
 ## Data and credits
 
