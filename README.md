@@ -3,7 +3,9 @@
 A personal backcountry ski map, packaged as a single page (`index.html`) with no build step.
 
 - **3D terrain:** MapLibre GL, with AWS Terrain Tiles for elevation.
-- **Base maps:** OpenTopoMap, USGS topo and satellite.
+- **Base maps:**
+  - **Alpine** (default): our own style. Vector roads, trails, water, forest and labels come from [OpenFreeMap](https://openfreemap.org) (OpenStreetMap data, no API key). They're drawn over our own hillshade and contour lines, which [maplibre-contour](https://github.com/onthegomap/maplibre-contour) computes in the browser from the elevation tiles, in ft or m to match your units.
+  - Also OpenTopoMap, USGS topo and satellite. OpenTopoMap is faded when zoomed out, because its colouring tints all of Utah's high ground red-brown.
 - **Slope shading:** white under 20°, green 20–26°, dark green 27–29°, then orange/red/magenta/purple from 30° up.
 - **Aspect shading.**
 - **Utah Avalanche Center danger by slope:**
@@ -57,7 +59,7 @@ Two things to know:
 
 - OpenStreetMap data © OpenStreetMap contributors, ODbL.
 - Elevation: AWS Terrain Tiles (SRTM, USGS and others).
-- Map tiles: OpenTopoMap (CC-BY-SA), USGS National Map, Esri World Imagery.
+- Map tiles: OpenFreeMap / OpenMapTiles (OpenStreetMap data), OpenTopoMap (CC-BY-SA), USGS National Map, Esri World Imagery.
 - Avalanche zones: avalanche.org / Utah Avalanche Center.
 
 **Safety:** this is a planning aid, not a forecast. Read the full UAC forecast at utahavalanchecenter.org every day. Slope angles come from roughly 10–30 m elevation data, so they miss small steep rollovers.

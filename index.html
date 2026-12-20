@@ -225,6 +225,7 @@
       <div class="row">
         <label class="lbl">Base</label>
         <div class="seg" id="baseSeg">
+          <button data-v="alpine" title="Our own map: clean vector roads, trails and labels over hillshade and contours">Alpine</button>
           <button data-v="topo">Topo</button>
           <button data-v="usgs">USGS</button>
           <button data-v="sat">Satellite</button>
@@ -347,6 +348,7 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-contour@0.2.0/dist/index.min.js"></script>
 <script>
 (() => {
 'use strict';
@@ -613,9 +615,98 @@ async function terrainAt(lat, lng) {
   return { ele, slope: slopeOf(g), aspect: aspectOf(g) };
 }
 
+/* ---------- "Alpine" base map: our own style ----------
+   Vector roads, water, forest and labels from OpenFreeMap (OpenStreetMap data, no key, no limits),
+   drawn over our own hillshade and contour lines computed in the browser from the same DEM. */
+const contourDem = new mlcontour.DemSource({ url: DEM_TPL, encoding: 'terrarium', maxzoom: 13, worker: true, cacheSize: 150 });
+contourDem.setupMaplibre(maplibregl);
+function contourUrl() {
+  const ft = units === 'imperial';
+  return contourDem.contourProtocolUrl({
+    multiplier: ft ? 3.28084 : 1,
+    // zoom: [minor, major] interval, in ft or m
+    thresholds: ft
+      ? { 9: [1000, 5000], 10: [500, 2500], 11: [200, 1000], 12: [200, 1000], 13: [100, 500], 14: [40, 200], 15: [40, 200] }
+      : { 9: [500, 1000], 10: [200, 1000], 11: [100, 500], 12: [50, 250], 13: [25, 100], 14: [10, 50], 15: [10, 50] },
+    contourLayer: 'contours', elevationKey: 'ele', levelKey: 'level', extent: 4096, buffer: 1,
+  });
+}
+const contourText = () => ['concat', ['number-format', ['get', 'ele'], {}], units === 'imperial' ? "'" : ' m'];
+const NAME = ['coalesce', ['get', 'name:en'], ['get', 'name']];
+const FONT = ['Noto Sans Regular'], FONT_M = ['Noto Sans Medium'], FONT_I = ['Noto Sans Italic'];
+const HALO = { 'text-halo-color': 'rgba(255,255,255,0.92)', 'text-halo-width': 1.4, 'text-halo-blur': 0.3 };
+// width by road class: [big, mid, small] at z8 and z16 (zoom interpolate has to be the outer expression)
+const byClass = (big, mid, small) => ['match', ['get', 'class'], ['motorway', 'trunk'], big, ['primary', 'secondary'], mid, small];
+const roadW = (lo, hi) => ['interpolate', ['exponential', 1.6], ['zoom'], 8, byClass(...lo), 16, byClass(...hi)];
+function alpineLayers(on) {
+  const v = { visibility: vis(on) };
+  const L = (o) => ({ ...o, layout: { ...v, ...(o.layout || {}) } });
+  const S = 'alpine', T = 'transportation';
+  return [
+    L({ id: 'al-bg', type: 'background', paint: { 'background-color': '#f3f1ec' } }),
+    L({ id: 'al-landuse', type: 'fill', source: S, 'source-layer': 'landuse',
+        filter: ['in', ['get', 'class'], ['literal', ['residential', 'suburb', 'neighbourhood', 'commercial', 'industrial', 'retail']]],
+        paint: { 'fill-color': '#e7e3dc', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0.4, 13, 0.8] } }),
+    L({ id: 'al-wood', type: 'fill', source: S, 'source-layer': 'landcover', filter: ['==', ['get', 'class'], 'wood'],
+        paint: { 'fill-color': '#c9dcc0', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.5, 12, 0.85] } }),
+    L({ id: 'al-scrub', type: 'fill', source: S, 'source-layer': 'landcover', filter: ['in', ['get', 'class'], ['literal', ['grass', 'farmland']]],
+        paint: { 'fill-color': '#e4e9d6', 'fill-opacity': 0.6 } }),
+    L({ id: 'al-rock', type: 'fill', source: S, 'source-layer': 'landcover', filter: ['in', ['get', 'class'], ['literal', ['rock', 'sand']]],
+        paint: { 'fill-color': '#e6e2dc', 'fill-opacity': 0.7 } }),
+    L({ id: 'al-ice', type: 'fill', source: S, 'source-layer': 'landcover', filter: ['==', ['get', 'class'], 'ice'],
+        paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.9 } }),
+    L({ id: 'al-park', type: 'line', source: S, 'source-layer': 'park', minzoom: 8,
+        paint: { 'line-color': '#6b8f5e', 'line-width': 1, 'line-opacity': 0.45, 'line-dasharray': [4, 2] } }),
+    // our own relief: two soft hillshades (broad light + crisp detail) from the elevation tiles
+    L({ id: 'al-hill', type: 'hillshade', source: 'demHs',
+        paint: { 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 6, 0.55, 12, 0.42, 15, 0.3],
+                 'hillshade-shadow-color': '#4a5566', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#5b6472',
+                 'hillshade-illumination-direction': 315 } }),
+    L({ id: 'al-water', type: 'fill', source: S, 'source-layer': 'water', paint: { 'fill-color': '#a9c9e3' } }),
+    L({ id: 'al-river', type: 'line', source: S, 'source-layer': 'waterway', minzoom: 9,
+        paint: { 'line-color': '#8fb6d8', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 15, ['match', ['get', 'class'], 'river', 3, 1.4]] } }),
+    L({ id: 'al-contour', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 9,
+        paint: { 'line-color': '#8a6a4a', 'line-opacity': ['match', ['get', 'level'], 1, 0.55, 0.28],
+                 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['match', ['get', 'level'], 1, 0.7, 0.35], 15, ['match', ['get', 'level'], 1, 1.3, 0.7]] } }),
+    L({ id: 'al-building', type: 'fill', source: S, 'source-layer': 'building', minzoom: 14,
+        paint: { 'fill-color': '#d8d2c8', 'fill-outline-color': '#c4bcae' } }),
+    L({ id: 'al-path', type: 'line', source: S, 'source-layer': T, minzoom: 12, filter: ['in', ['get', 'class'], ['literal', ['path', 'track']]],
+        paint: { 'line-color': '#7a4b2a', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.7, 16, 1.6], 'line-dasharray': [3, 2], 'line-opacity': 0.75 } }),
+    L({ id: 'al-road-case', type: 'line', source: S, 'source-layer': T, minzoom: 9,
+        filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]],
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#b3aa9c', 'line-width': roadW([1.6, 1.2, 0.5], [16, 13, 9]) } }),
+    L({ id: 'al-road', type: 'line', source: S, 'source-layer': T, minzoom: 5,
+        filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]],
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': ['match', ['get', 'class'], ['motorway', 'trunk'], '#f3c27a', ['primary', 'secondary'], '#fbe3a8', '#ffffff'],
+                 'line-width': roadW([0.9, 0.6, 0.25], [13, 10.5, 7]) } }),
+    L({ id: 'al-boundary', type: 'line', source: S, 'source-layer': 'boundary', filter: ['<=', ['get', 'admin_level'], 4],
+        paint: { 'line-color': '#9a8fa8', 'line-width': 1, 'line-dasharray': [3, 2, 1, 2] } }),
+    L({ id: 'al-contour-label', type: 'symbol', source: 'contours', 'source-layer': 'contours', minzoom: 12, filter: ['>', ['get', 'level'], 0],
+        layout: { 'symbol-placement': 'line', 'text-field': contourText(), 'text-font': FONT, 'text-size': 9.5, 'text-max-angle': 25 },
+        paint: { 'text-color': '#7a5c3e', 'text-halo-color': 'rgba(243,241,236,0.9)', 'text-halo-width': 1.2 } }),
+    L({ id: 'al-water-label', type: 'symbol', source: S, 'source-layer': 'water_name', minzoom: 8,
+        layout: { 'text-field': NAME, 'text-font': FONT_I, 'text-size': 12, 'text-max-width': 8 },
+        paint: { 'text-color': '#3f6e96', ...HALO } }),
+    L({ id: 'al-road-label', type: 'symbol', source: S, 'source-layer': 'transportation_name', minzoom: 12,
+        layout: { 'symbol-placement': 'line', 'text-field': NAME, 'text-font': FONT, 'text-size': 10.5 },
+        paint: { 'text-color': '#55524c', ...HALO } }),
+    L({ id: 'al-place-sm', type: 'symbol', source: S, 'source-layer': 'place', minzoom: 10,
+        filter: ['in', ['get', 'class'], ['literal', ['village', 'hamlet', 'suburb', 'locality']]],
+        layout: { 'text-field': NAME, 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 10, 10.5, 14, 13], 'text-max-width': 8 },
+        paint: { 'text-color': '#4b4f57', ...HALO } }),
+    L({ id: 'al-place', type: 'symbol', source: S, 'source-layer': 'place', minzoom: 5,
+        filter: ['in', ['get', 'class'], ['literal', ['city', 'town']]],
+        layout: { 'text-field': NAME, 'text-font': FONT_M, 'text-max-width': 8,
+                  'text-size': ['interpolate', ['linear'], ['zoom'], 6, ['match', ['get', 'class'], 'city', 12, 10], 12, ['match', ['get', 'class'], 'city', 17, 14]] },
+        paint: { 'text-color': '#2f333a', ...HALO } }),
+  ];
+}
+
 /* ---------- map ---------- */
 const state = {
-  base: LS.get('base', 'topo'),
+  base: LS.get('base', 'alpine'),
   terr: LS.get('terr', 'slope'),
   opacity: LS.get('opacity', 0.55),
   hill: LS.get('hill', false),
@@ -628,6 +719,7 @@ let overlayVersion = 0;
 const overlayUrl = () => `bcterrain://${state.terr === 'off' ? 'slope' : state.terr}/{z}/{x}/{y}?v=${overlayVersion}`;
 const vis = on => on ? 'visible' : 'none';
 const EMPTY = { type: 'FeatureCollection', features: [] };
+const ALPINE_IDS = alpineLayers(false).map(l => l.id);
 
 const map = new maplibregl.Map({
   container: 'map',
@@ -651,6 +743,9 @@ const map = new maplibregl.Map({
       sat: { type: 'raster', tileSize: 256, maxzoom: 18,
         tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
         attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' },
+      alpine: { type: 'vector', url: 'https://tiles.openfreemap.org/planet',
+        attribution: '<a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a>' },
+      contours: { type: 'vector', tiles: [contourUrl()], maxzoom: 15 },
       dem: { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 15, tiles: [DEM_TPL],
         attribution: 'Elevation: <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>' },
       demHs: { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 15, tiles: [DEM_TPL] },
@@ -668,9 +763,13 @@ const map = new maplibregl.Map({
     },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': '#dfe5ea' } },
-      { id: 'topo', type: 'raster', source: 'topo', layout: { visibility: vis(state.base === 'topo') } },
+      { id: 'topo', type: 'raster', source: 'topo', layout: { visibility: vis(state.base === 'topo') },
+        // OpenTopoMap tints high ground red-brown when zoomed out, and most of Utah is high ground
+        paint: { 'raster-saturation': ['interpolate', ['linear'], ['zoom'], 8, -0.85, 10.5, -0.6, 12, 0],
+                 'raster-brightness-min': ['interpolate', ['linear'], ['zoom'], 8, 0.25, 12, 0] } },
       { id: 'usgs', type: 'raster', source: 'usgs', layout: { visibility: vis(state.base === 'usgs') } },
       { id: 'sat', type: 'raster', source: 'sat', layout: { visibility: vis(state.base === 'sat') } },
+      ...alpineLayers(state.base === 'alpine'),
       { id: 'hillshade', type: 'hillshade', source: 'demHs', layout: { visibility: vis(state.hill) },
         paint: { 'hillshade-exaggeration': 0.45, 'hillshade-shadow-color': '#2b3440', 'hillshade-highlight-color': '#ffffff' } },
       { id: 'overlay', type: 'raster', source: 'overlay', minzoom: 8, layout: { visibility: vis(state.terr !== 'off') },
@@ -777,6 +876,7 @@ function refreshOverlay() {
 }
 function applyBase() {
   ['topo', 'usgs', 'sat'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(id === state.base)));
+  ALPINE_IDS.forEach(id => map.setLayoutProperty(id, 'visibility', vis(state.base === 'alpine')));
   LS.set('base', state.base);
 }
 function applyTerrain() {
@@ -1789,6 +1889,9 @@ segInit($('#unitSeg'), units, v => {
   units = v; LS.set('units', v);
   scaleCtl.setUnit(v); renderStats(); drawProfile(); renderSaved();
   if (map.getLayer('peak-label')) map.setLayoutProperty('peak-label', 'text-field', peakText());
+  const cs = map.getSource('contours');
+  if (cs && cs.setTiles) cs.setTiles([contourUrl()]);
+  if (map.getLayer('al-contour-label')) map.setLayoutProperty('al-contour-label', 'text-field', contourText());
 });
 const isPhone = () => matchMedia('(max-width: 760px)').matches;
 function setPanel(collapsed) {
