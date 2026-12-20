@@ -699,6 +699,10 @@ function contourUrl() {
 }
 const contourText = () => ['concat', ['number-format', ['get', 'ele'], {}], units === 'imperial' ? "'" : ' m'];
 const NAME = ['coalesce', ['get', 'name:en'], ['get', 'name']];
+// OpenFreeMap peak / saddle label: name, then elevation in the user's units
+const omtPeakText = () => ['format', '▲\n', { 'font-scale': 0.8 }, NAME, {}, '\n', {},
+  ['case', ['has', 'ele'], ['concat', ['number-format', units === 'imperial' ? ['get', 'ele_ft'] : ['get', 'ele'], {}], units === 'imperial' ? ' ft' : ' m'], ''],
+  { 'font-scale': 0.85 }];
 const FONT = ['Noto Sans Regular'], FONT_M = ['Noto Sans Medium'], FONT_I = ['Noto Sans Italic'];
 const HALO = { 'text-halo-color': 'rgba(255,255,255,0.92)', 'text-halo-width': 1.4, 'text-halo-blur': 0.3 };
 // width by road class: [big, mid, small] at z8 and z16 (zoom interpolate has to be the outer expression)
@@ -714,18 +718,22 @@ function alpineLayers(on) {
         filter: ['in', ['get', 'class'], ['literal', ['residential', 'suburb', 'neighbourhood', 'commercial', 'industrial', 'retail']]],
         paint: { 'fill-color': '#e7e3dc', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0.4, 13, 0.8] } }),
     L({ id: 'al-wood', type: 'fill', source: S, 'source-layer': 'landcover', filter: ['==', ['get', 'class'], 'wood'],
-        paint: { 'fill-color': '#c9dcc0', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.5, 12, 0.85] } }),
+        paint: { 'fill-color': '#bcd4b0', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.5, 12, 0.9] } }),
     L({ id: 'al-scrub', type: 'fill', source: S, 'source-layer': 'landcover', filter: ['in', ['get', 'class'], ['literal', ['grass', 'farmland']]],
         paint: { 'fill-color': '#e4e9d6', 'fill-opacity': 0.6 } }),
     L({ id: 'al-rock', type: 'fill', source: S, 'source-layer': 'landcover', filter: ['in', ['get', 'class'], ['literal', ['rock', 'sand']]],
         paint: { 'fill-color': '#e6e2dc', 'fill-opacity': 0.7 } }),
     L({ id: 'al-ice', type: 'fill', source: S, 'source-layer': 'landcover', filter: ['==', ['get', 'class'], 'ice'],
         paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.9 } }),
+    // wilderness areas get a green edge band (no bikes, drones or motors); national forest a faint line
+    L({ id: 'al-wild-band', type: 'line', source: S, 'source-layer': 'park', minzoom: 8, filter: ['==', ['get', 'class'], 'wilderness_preserve'],
+        paint: { 'line-color': '#5f9a4f', 'line-opacity': 0.22, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 2, 14, 7], 'line-offset': ['interpolate', ['linear'], ['zoom'], 8, 1, 14, 3.5] } }),
     L({ id: 'al-park', type: 'line', source: S, 'source-layer': 'park', minzoom: 8,
-        paint: { 'line-color': '#6b8f5e', 'line-width': 1, 'line-opacity': 0.45, 'line-dasharray': [4, 2] } }),
+        paint: { 'line-color': ['match', ['get', 'class'], 'wilderness_preserve', '#4c7f3f', '#7d9a70'], 'line-width': 1,
+                 'line-opacity': ['match', ['get', 'class'], 'wilderness_preserve', 0.75, 0.4], 'line-dasharray': [4, 2] } }),
     // our own relief: two soft hillshades (broad light + crisp detail) from the elevation tiles
     L({ id: 'al-hill', type: 'hillshade', source: 'demHs', layout: { visibility: vis(on && !state.lidar) },
-        paint: { 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 6, 0.55, 12, 0.42, 15, 0.3],
+        paint: { 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 6, 0.55, 12, 0.5, 15, 0.55],
                  'hillshade-shadow-color': '#4a5566', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#5b6472',
                  'hillshade-illumination-direction': 315 } }),
     L({ id: 'al-water', type: 'fill', source: S, 'source-layer': 'water', paint: { 'fill-color': '#a9c9e3' } }),
@@ -734,10 +742,21 @@ function alpineLayers(on) {
     L({ id: 'al-contour', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 9,
         paint: { 'line-color': '#8a6a4a', 'line-opacity': ['match', ['get', 'level'], 1, 0.55, 0.28],
                  'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['match', ['get', 'level'], 1, 0.7, 0.35], 15, ['match', ['get', 'level'], 1, 1.3, 0.7]] } }),
+    // cliffs: a dark line with ticks on the downhill side (OSM draws cliffs with the drop on the right)
+    L({ id: 'al-cliff', type: 'line', source: S, 'source-layer': 'mountain_peak', minzoom: 12, filter: ['==', ['get', 'class'], 'cliff'],
+        paint: { 'line-color': '#3d3a36', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 16, 1.6], 'line-opacity': 0.8 } }),
+    L({ id: 'al-cliff-ticks', type: 'line', source: S, 'source-layer': 'mountain_peak', minzoom: 13, filter: ['==', ['get', 'class'], 'cliff'],
+        paint: { 'line-color': '#3d3a36', 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 2.5, 16, 5], 'line-offset': ['interpolate', ['linear'], ['zoom'], 13, 1.6, 16, 3],
+                 'line-dasharray': [0.25, 1.1], 'line-opacity': 0.7 } }),
+    L({ id: 'al-ridge', type: 'line', source: S, 'source-layer': 'mountain_peak', minzoom: 13, filter: ['in', ['get', 'class'], ['literal', ['ridge', 'arete']]],
+        paint: { 'line-color': '#6e5a46', 'line-width': 0.8, 'line-opacity': 0.35, 'line-dasharray': [6, 3] } }),
+    L({ id: 'al-aerialway', type: 'line', source: S, 'source-layer': 'transportation', minzoom: 11, filter: ['==', ['get', 'class'], 'aerialway'],
+        paint: { 'line-color': '#2b2f36', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 15, 1.6], 'line-opacity': 0.75 } }),
     L({ id: 'al-building', type: 'fill', source: S, 'source-layer': 'building', minzoom: 14,
         paint: { 'fill-color': '#d8d2c8', 'fill-outline-color': '#c4bcae' } }),
     L({ id: 'al-path', type: 'line', source: S, 'source-layer': T, minzoom: 12, filter: ['in', ['get', 'class'], ['literal', ['path', 'track']]],
-        paint: { 'line-color': '#7a4b2a', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.7, 16, 1.6], 'line-dasharray': [3, 2], 'line-opacity': 0.75 } }),
+        paint: { 'line-color': ['match', ['get', 'class'], 'track', '#8a6a4a', '#9a3d1c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 16, 2],
+                 'line-dasharray': [3, 1.6], 'line-opacity': 0.85 } }),
     L({ id: 'al-road-case', type: 'line', source: S, 'source-layer': T, minzoom: 9,
         filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]],
         layout: { 'line-join': 'round', 'line-cap': 'round' },
@@ -752,6 +771,25 @@ function alpineLayers(on) {
     L({ id: 'al-contour-label', type: 'symbol', source: 'contours', 'source-layer': 'contours', minzoom: 12, filter: ['>', ['get', 'level'], 0],
         layout: { 'symbol-placement': 'line', 'text-field': contourText(), 'text-font': FONT, 'text-size': 9.5, 'text-max-angle': 25 },
         paint: { 'text-color': '#7a5c3e', 'text-halo-color': 'rgba(243,241,236,0.9)', 'text-halo-width': 1.2 } }),
+    L({ id: 'al-park-label', type: 'symbol', source: S, 'source-layer': 'park', minzoom: 10, filter: ['==', ['get', 'class'], 'wilderness_preserve'],
+        layout: { 'symbol-placement': 'line', 'symbol-spacing': 400, 'text-field': ['upcase', NAME], 'text-font': FONT_M, 'text-size': 10,
+                  'text-letter-spacing': 0.12, 'text-offset': [0, 1] },
+        paint: { 'text-color': '#3f6f33', ...HALO } }),
+    L({ id: 'al-trail-label', type: 'symbol', source: S, 'source-layer': 'transportation_name', minzoom: 13, filter: ['in', ['get', 'class'], ['literal', ['path', 'track']]],
+        layout: { 'symbol-placement': 'line', 'text-field': NAME, 'text-font': FONT_I, 'text-size': 10.5, 'text-offset': [0, -0.7] },
+        paint: { 'text-color': '#86391a', ...HALO } }),
+    L({ id: 'al-ridge-label', type: 'symbol', source: S, 'source-layer': 'mountain_peak', minzoom: 13, filter: ['all', ['in', ['get', 'class'], ['literal', ['ridge', 'arete']]], ['has', 'name']],
+        layout: { 'symbol-placement': 'line', 'text-field': NAME, 'text-font': FONT_I, 'text-size': 10.5, 'text-letter-spacing': 0.06 },
+        paint: { 'text-color': '#5c4a38', ...HALO } }),
+    L({ id: 'al-saddle', type: 'symbol', source: S, 'source-layer': 'mountain_peak', minzoom: 12, filter: ['==', ['get', 'class'], 'saddle'],
+        layout: { 'text-field': ['format', '⌣', { 'font-scale': 1.2 }, ['case', ['has', 'name'], ['concat', '\n', NAME], ''], { 'text-font': ['literal', FONT_I], 'font-scale': 0.85 }],
+                  'text-font': FONT, 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, -0.5], 'text-max-width': 8 },
+        paint: { 'text-color': '#5c4a38', ...HALO } }),
+    // peaks everywhere (our own Wasatch peak list draws on top and wins where they overlap)
+    L({ id: 'al-peak', type: 'symbol', source: S, 'source-layer': 'mountain_peak', minzoom: 9, filter: ['all', ['in', ['get', 'class'], ['literal', ['peak', 'volcano']]], ['has', 'name']],
+        layout: { 'text-field': omtPeakText(), 'text-font': FONT_M, 'text-size': ['interpolate', ['linear'], ['zoom'], 9, 10, 14, 12.5],
+                  'text-anchor': 'top', 'text-offset': [0, -0.6], 'text-max-width': 9, 'symbol-sort-key': ['get', 'rank'] },
+        paint: { 'text-color': '#3f2a14', ...HALO } }),
     L({ id: 'al-water-label', type: 'symbol', source: S, 'source-layer': 'water_name', minzoom: 8,
         layout: { 'text-field': NAME, 'text-font': FONT_I, 'text-size': 12, 'text-max-width': 8 },
         paint: { 'text-color': '#3f6e96', ...HALO } }),
@@ -2032,6 +2070,7 @@ segInit($('#unitSeg'), units, v => {
   const cs = map.getSource('contours');
   if (cs && cs.setTiles) cs.setTiles([contourUrl()]);
   if (map.getLayer('al-contour-label')) map.setLayoutProperty('al-contour-label', 'text-field', contourText());
+  if (map.getLayer('al-peak')) map.setLayoutProperty('al-peak', 'text-field', omtPeakText());
 });
 const isPhone = () => matchMedia('(max-width: 760px)').matches;
 function setPanel(collapsed) {
