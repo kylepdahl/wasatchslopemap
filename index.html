@@ -552,16 +552,8 @@ const slopeOf = g => Math.atan(Math.hypot(g[0], g[1])) * R2D;
 // direction the slope faces (downhill), degrees clockwise from north
 const aspectOf = g => (Math.atan2(-g[0], g[1]) * R2D + 360) % 360;
 
-function paintTile(canvas, e, z, tx, ty, mode) {
-  const ctx = canvas.getContext('2d');
-  const img = ctx.createImageData(256, 256);
-  const d = img.data;
-  let mask = null, zr = null;
-  if (mode === 'danger') {
-    mask = zoneMask(z, tx, ty);
-    if (!mask) return;
-    zr = zones.map(zoneRose);
-  }
+// Colour one 256x256 tile into RGBA pixels `d`. Pure function: it also runs inside the tile workers.
+function paintPixels(d, e, z, tx, ty, mode, mask, zr) {
   for (let r = 0; r < 256; r++) {
     const lat = tileRowLat(z, ty + (r + 0.5) / 256);
     const px = EARTH_C * Math.cos(lat * D2R) / (256 * 2 ** z);
@@ -587,20 +579,89 @@ function paintTile(canvas, e, z, tx, ty, mode) {
       }
     }
   }
-  ctx.putImageData(img, 0, 0);
 }
+
+/* Tile workers: fetching the elevation tile, the per-pixel maths and PNG encoding all happen on
+   background threads, so panning and pinching stay smooth while slope tiles are made.
+   The worker is built from the same functions the page uses, so the two can't drift apart. */
+const TILE_WORKER_SRC = [
+  `const D2R = ${D2R}, R2D = ${R2D}, EARTH_C = ${EARTH_C}, FT = ${FT}, DANGER_MIN_SLOPE = ${DANGER_MIN_SLOPE};`,
+  `const SLOPE_BANDS = ${JSON.stringify(SLOPE_BANDS)}, ASPECT_RGB = ${JSON.stringify(ASPECT_RGB)}, DANGER = ${JSON.stringify(DANGER)};`,
+  `const DEM_TPL = ${JSON.stringify(DEM_TPL)};`,
+  `const aspectIdx = ${aspectIdx}; const slopeOf = ${slopeOf}; const aspectOf = ${aspectOf}; const tileRowLat = ${tileRowLat};`,
+  slopeBand.toString(), roseCell.toString(), gradient.toString(), paintPixels.toString(),
+  `const dems = new Map();
+  async function dem(z, x, y) {
+    const key = z + '/' + x + '/' + y;
+    if (dems.has(key)) return dems.get(key);
+    const p = (async () => {
+      const res = await fetch(DEM_TPL.replace('{z}', z).replace('{x}', x).replace('{y}', y));
+      if (!res.ok) throw new Error('DEM ' + res.status);
+      const bmp = await createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+      const cv = new OffscreenCanvas(256, 256), cx = cv.getContext('2d', { willReadFrequently: true });
+      cx.drawImage(bmp, 0, 0);
+      const d = cx.getImageData(0, 0, 256, 256).data, e = new Float32Array(65536);
+      for (let i = 0; i < 65536; i++) e[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
+      return e;
+    })();
+    dems.set(key, p); p.catch(() => dems.delete(key));
+    if (dems.size > 300) dems.delete(dems.keys().next().value);
+    return p;
+  }
+  onmessage = async ({ data: m }) => {
+    try {
+      const n = 2 ** m.z, e = await dem(m.z, ((m.x % n) + n) % n, m.y);
+      const cv = new OffscreenCanvas(256, 256), cx = cv.getContext('2d');
+      const img = cx.createImageData(256, 256);
+      paintPixels(img.data, e, m.z, m.x, m.y, m.mode, m.mask, m.zr);
+      cx.putImageData(img, 0, 0);
+      const buf = await (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer();
+      postMessage({ id: m.id, buf }, [buf]);
+    } catch (err) { postMessage({ id: m.id, err: String(err && err.message || err) }); }
+  };`,
+].join('\n');
+const tilePool = (() => {
+  if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return null;
+  try {
+    const url = URL.createObjectURL(new Blob([TILE_WORKER_SRC], { type: 'text/javascript' }));
+    const n = Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
+    const workers = Array.from({ length: n }, () => new Worker(url));
+    const waiting = new Map();
+    let next = 0, rr = 0;
+    workers.forEach(w => w.onmessage = ({ data }) => {
+      const cb = waiting.get(data.id); waiting.delete(data.id);
+      if (cb) data.err ? cb.reject(new Error(data.err)) : cb.resolve(data.buf);
+    });
+    return job => new Promise((resolve, reject) => {
+      const id = ++next; waiting.set(id, { resolve, reject });
+      workers[rr++ % workers.length].postMessage({ ...job, id });
+    });
+  } catch (err) { console.warn('Tile workers unavailable, using the main thread', err); return null; }
+})();
 
 // Overlay tiles are generated in the browser and served to MapLibre through a custom protocol
 maplibregl.addProtocol('bcterrain', async params => {
   const m = params.url.match(/^bcterrain:\/\/(\w+)\/(\d+)\/(\d+)\/(\d+)/);
-  const [, mode, z, x, y] = m;
-  const e = await loadDem(+z, +x, +y);
+  const mode = m[1], z = +m[2], x = +m[3], y = +m[4];
+  let mask = null, zr = null;
+  if (mode === 'danger') {
+    mask = zoneMask(z, x, y);
+    if (!mask) return { data: await EMPTY_PNG };
+    zr = zones.map(zoneRose);
+  }
+  if (tilePool) return { data: await tilePool({ z, x, y, mode, mask, zr }) };
+  // fallback for browsers without OffscreenCanvas: same work on the main thread
+  const e = await loadDem(z, x, y);
   const c = document.createElement('canvas');
   c.width = c.height = 256;
-  paintTile(c, e, +z, +x, +y, mode);
+  const ctx = c.getContext('2d'), img = ctx.createImageData(256, 256);
+  paintPixels(img.data, e, z, x, y, mode, mask, zr);
+  ctx.putImageData(img, 0, 0);
   const blob = await new Promise(res => c.toBlob(res, 'image/png'));
   return { data: await blob.arrayBuffer() };
 });
+const EMPTY_PNG = (() => { const c = document.createElement('canvas'); c.width = c.height = 1;
+  return new Promise(res => c.toBlob(b => b.arrayBuffer().then(res), 'image/png')); })();
 
 // Elevation / slope / aspect at a point, from z14 DEM (~5–9 m/px at mid-latitudes)
 const QZ = 14;
@@ -720,6 +781,42 @@ function lidarSlopeRule() {
       InputRanges: lo.flatMap((l, i) => [l, hi[i]]), OutputValues: SLOPE_BANDS.map((_, i) => i + 1),
       Raster: { rasterFunction: 'Slope Degrees' } } } } };
 }
+// Our own copy of the lidar tiles (tools/build_lidar_tiles.py), served by GitHub Pages: instant.
+// Outside it we fall back to asking USGS, which renders each tile on demand (seconds).
+const LIDAR_LOCAL = { bbox: [-111.85, 40.45, -111.48, 40.72], minzoom: 12, maxzoom: 15 };
+const LIDAR_KIND = {
+  hs: { ext: 'jpg', type: 'image/jpeg', remote: () => LIDAR_URL('jpg', { rasterFunction: 'Hillshade Multidirectional' }) },
+  slope: { ext: 'png', type: 'image/png', remote: () => LIDAR_URL('png', lidarSlopeRule()) },
+};
+const lonOf = (x, z) => x / 2 ** z * 360 - 180;
+const latOf = (y, z) => tileRowLat(z, y);
+function inLidarLocal(z, x, y) {
+  const b = LIDAR_LOCAL.bbox;
+  return z >= LIDAR_LOCAL.minzoom && lonOf(x + 1, z) > b[0] && lonOf(x, z) < b[2] && latOf(y, z) > b[1] && latOf(y + 1, z) < b[3];
+}
+function bbox3857(z, x, y) {
+  const S = 20037508.342789244, size = 2 * S / 2 ** z, minx = -S + x * size, maxy = S - y * size;
+  return [minx, maxy - size, minx + size, maxy].map(v => v.toFixed(2)).join(',');
+}
+const getBuf = async url => { const r = await fetch(url); if (!r.ok) throw new Error(r.status + ' ' + url); return r.arrayBuffer(); };
+maplibregl.addProtocol('lidar', async params => {
+  const [, kind, zs, xs, ys] = params.url.match(/^lidar:\/\/(\w+)\/(\d+)\/(\d+)\/(\d+)/);
+  const K = LIDAR_KIND[kind], z = +zs, x = +xs, y = +ys;
+  if (inLidarLocal(z, x, y)) try {
+    const mz = LIDAR_LOCAL.maxzoom;
+    if (z <= mz) return { data: await getBuf(`tiles/lidar/${kind}/${z}/${x}/${y}.${K.ext}`) };
+    // closer than our deepest level: cut this tile's quarter (or smaller) out of the zoom-15 tile
+    const d = z - mz, px = x >> d, py = y >> d, part = 512 >> d;
+    const bmp = await createImageBitmap(new Blob([await getBuf(`tiles/lidar/${kind}/${mz}/${px}/${py}.${K.ext}`)]));
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = kind === 'hs';   // keep slope band edges crisp
+    ctx.drawImage(bmp, (x - (px << d)) * part, (y - (py << d)) * part, part, part, 0, 0, 512, 512);
+    const blob = await new Promise(res => c.toBlob(res, K.type, 0.85));
+    return { data: await blob.arrayBuffer() };
+  } catch (err) { /* not in our copy (yet): ask USGS below */ }
+  return { data: await getBuf(K.remote().replace('{bbox-epsg-3857}', bbox3857(z, x, y))) };
+});
 // at zoom 12+ the slope colours come from the lidar when the Lidar box is ticked
 const lidarSlopeOn = () => state.lidar && state.terr === 'slope';
 function syncLidarSlope() {
@@ -734,7 +831,8 @@ const state = {
   opacity: LS.get('opacity', 0.55),
   hill: LS.get('hill', false),
   lidar: LS.get('lidar', false),
-  is3d: LS.get('3d', true),
+  // 3D tilted views load many more tiles out to the horizon, so phones start flat
+  is3d: LS.get('3d', !matchMedia('(max-width: 760px)').matches),
   exag: LS.get('exag', 1.3),
 };
 // MapLibre zoom is one level lower than Leaflet's for the same scale
@@ -753,6 +851,9 @@ const map = new maplibregl.Map({
   bearing: state.is3d ? view.bearing : 0,
   maxPitch: 80,
   maxZoom: 18,
+  // phones are often 3x: drawing 9 pixels per point is slow and looks no sharper than 4
+  pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+  fadeDuration: 150,
   attributionControl: { compact: true },
   style: {
     version: 8,
@@ -775,10 +876,10 @@ const map = new maplibregl.Map({
       // USGS 3DEP lidar elevation (about 1 m where flown, which covers the Wasatch), rendered as a
       // multidirectional hillshade by USGS's own server. Public domain, no key. 512 px per 256 px tile = sharp on phones.
       lidar: { type: 'raster', tileSize: 256, minzoom: 12, maxzoom: 18,
-        tiles: [LIDAR_URL('jpg', { rasterFunction: 'Hillshade Multidirectional' })],
+        tiles: ['lidar://hs/{z}/{x}/{y}'],
         attribution: 'Lidar: <a href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a>' },
       // the same lidar, turned into slope angle by USGS and coloured in our SLOPE_BANDS
-      lidarSlope: { type: 'raster', tileSize: 256, minzoom: 12, maxzoom: 18, tiles: [LIDAR_URL('png', lidarSlopeRule())],
+      lidarSlope: { type: 'raster', tileSize: 256, minzoom: 12, maxzoom: 18, tiles: ['lidar://slope/{z}/{x}/{y}'],
         attribution: 'Lidar: <a href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a>' },
       demHs: { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 15, tiles: [DEM_TPL] },
       overlay: { type: 'raster', tileSize: 256, maxzoom: 15, tiles: [overlayUrl()] },
@@ -2058,6 +2159,12 @@ map.on('load', () => {
   loadZones();
 });
 })();
+</script>
+<script>
+// keep the app and map tiles on the device, so it reopens fast and copes with bad signal (see sw.js)
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service worker not registered', err)));
+}
 </script>
 </body>
 </html>

@@ -38,6 +38,13 @@ python3 serve.py
 
 Then open http://localhost:8765. `serve.py` tells the browser not to cache, so a normal refresh always shows your latest edits.
 
+## Speed
+
+- **Slope, aspect and danger tiles** are made on background threads (Web Workers), so panning stays smooth while they're made.
+- **Service worker (`sw.js`):** keeps the app and every map tile you've viewed on your device (up to about 6,000 tiles). Reopening is fast, and places you've looked at still show with poor or no signal. The page and data files always check for a newer version first, but fall back to the saved copy after 3 s.
+- **Our own lidar tiles:** `tiles/lidar/` holds the Central Wasatch lidar relief and slope tiles, which GitHub Pages serves instantly. Outside that area the map asks USGS, which takes seconds per tile. Rebuild or extend them with `python3 tools/build_lidar_tiles.py`.
+- **Phones** start in flat 2D (tilted 3D loads far more tiles) and draw at most 2 pixels per point.
+
 ## On your phone
 
 The layout adapts to phones:
