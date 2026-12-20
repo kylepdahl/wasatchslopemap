@@ -709,6 +709,24 @@ function alpineLayers(on) {
   ];
 }
 
+/* ---------- USGS 3DEP lidar (about 1 m), rendered on demand by USGS's image server ---------- */
+const LIDAR_URL = (fmt, rule) => 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage' +
+  `?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=512,512&format=${fmt}&f=image&renderingRule=` + encodeURIComponent(JSON.stringify(rule));
+function lidarSlopeRule() {
+  const lo = SLOPE_BANDS.map(b => b.min), hi = [...lo.slice(1), 91];
+  return { rasterFunction: 'Colormap', rasterFunctionArguments: {
+    Colormap: SLOPE_BANDS.map((b, i) => [i + 1, ...b.rgb]),
+    Raster: { rasterFunction: 'Remap', outputPixelType: 'U8', rasterFunctionArguments: {
+      InputRanges: lo.flatMap((l, i) => [l, hi[i]]), OutputValues: SLOPE_BANDS.map((_, i) => i + 1),
+      Raster: { rasterFunction: 'Slope Degrees' } } } } };
+}
+// at zoom 12+ the slope colours come from the lidar when the Lidar box is ticked
+const lidarSlopeOn = () => state.lidar && state.terr === 'slope';
+function syncLidarSlope() {
+  map.setLayoutProperty('lidar-slope', 'visibility', vis(lidarSlopeOn()));
+  map.setLayerZoomRange('overlay', 8, lidarSlopeOn() ? 12 : 24);
+}
+
 /* ---------- map ---------- */
 const state = {
   base: LS.get('base', 'alpine'),
@@ -757,8 +775,10 @@ const map = new maplibregl.Map({
       // USGS 3DEP lidar elevation (about 1 m where flown, which covers the Wasatch), rendered as a
       // multidirectional hillshade by USGS's own server. Public domain, no key. 512 px per 256 px tile = sharp on phones.
       lidar: { type: 'raster', tileSize: 256, minzoom: 12, maxzoom: 18,
-        tiles: ['https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=512,512&format=jpg&f=image&renderingRule=' +
-          encodeURIComponent(JSON.stringify({ rasterFunction: 'Hillshade Multidirectional' }))],
+        tiles: [LIDAR_URL('jpg', { rasterFunction: 'Hillshade Multidirectional' })],
+        attribution: 'Lidar: <a href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a>' },
+      // the same lidar, turned into slope angle by USGS and coloured in our SLOPE_BANDS
+      lidarSlope: { type: 'raster', tileSize: 256, minzoom: 12, maxzoom: 18, tiles: [LIDAR_URL('png', lidarSlopeRule())],
         attribution: 'Lidar: <a href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a>' },
       demHs: { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 15, tiles: [DEM_TPL] },
       overlay: { type: 'raster', tileSize: 256, maxzoom: 15, tiles: [overlayUrl()] },
@@ -786,8 +806,10 @@ const map = new maplibregl.Map({
         paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.5, 14, 0.62], 'raster-contrast': 0.15, 'raster-fade-duration': 150 } },
       { id: 'hillshade', type: 'hillshade', source: 'demHs', layout: { visibility: vis(state.hill) },
         paint: { 'hillshade-exaggeration': 0.45, 'hillshade-shadow-color': '#2b3440', 'hillshade-highlight-color': '#ffffff' } },
-      { id: 'overlay', type: 'raster', source: 'overlay', minzoom: 8, layout: { visibility: vis(state.terr !== 'off') },
+      { id: 'overlay', type: 'raster', source: 'overlay', minzoom: 8, maxzoom: lidarSlopeOn() ? 12 : 24, layout: { visibility: vis(state.terr !== 'off') },
         paint: { 'raster-opacity': state.opacity, 'raster-fade-duration': 0 } },
+      { id: 'lidar-slope', type: 'raster', source: 'lidarSlope', minzoom: 12, layout: { visibility: vis(lidarSlopeOn()) },
+        paint: { 'raster-opacity': state.opacity, 'raster-fade-duration': 150, 'raster-resampling': 'nearest' } },
       { id: 'zones', type: 'line', source: 'zones', layout: { visibility: vis(state.terr === 'danger') },
         paint: { 'line-color': ['get', 'color'], 'line-width': 2.5, 'line-dasharray': [3, 2], 'line-opacity': 0.9 } },
       { id: 'ski-fill', type: 'fill', source: 'skiareas', paint: { 'fill-color': '#2563eb', 'fill-opacity': 0.08 } },
@@ -898,6 +920,8 @@ function applyTerrain() {
   map.setLayoutProperty('overlay', 'visibility', vis(state.terr !== 'off'));
   map.setLayoutProperty('zones', 'visibility', vis(state.terr === 'danger'));
   if (state.terr !== 'off') refreshOverlay();
+  syncLidarSlope();
+  if ($('#lidarNote')) $('#lidar').dispatchEvent(new Event('lidarnote'));
   LS.set('terr', state.terr);
   renderLegend();
 }
@@ -1931,7 +1955,7 @@ map.on('load', () => {
   segInit($('#baseSeg'), state.base, v => { state.base = v; applyBase(); });
   const op = $('#opacity');
   op.value = state.opacity;
-  op.addEventListener('input', () => { state.opacity = +op.value; map.setPaintProperty('overlay', 'raster-opacity', state.opacity); LS.set('opacity', state.opacity); });
+  op.addEventListener('input', () => { state.opacity = +op.value; map.setPaintProperty('overlay', 'raster-opacity', state.opacity); map.setPaintProperty('lidar-slope', 'raster-opacity', state.opacity); LS.set('opacity', state.opacity); });
   const hs = $('#hillshade');
   hs.checked = state.hill;
   hs.addEventListener('change', () => { state.hill = hs.checked; map.setLayoutProperty('hillshade', 'visibility', vis(state.hill)); LS.set('hill', state.hill); });
@@ -1939,16 +1963,19 @@ map.on('load', () => {
   ld.checked = state.lidar;
   const lidarNote = () => {
     $('#lidarNote').textContent = !state.lidar ? 'sharp relief for couloirs & cliffs (zoom in)'
-      : map.getZoom() < 12 ? 'zoom in closer to see it' : 'USGS 1 m lidar (3D shape is still 10 m)';
+      : map.getZoom() < 12 ? 'zoom in closer to see it'
+      : state.terr === 'slope' ? 'USGS 1 m lidar relief + slope colours' : 'USGS 1 m lidar (3D shape is still 10 m)';
   };
   ld.addEventListener('change', () => {
     state.lidar = ld.checked; LS.set('lidar', state.lidar);
     map.setLayoutProperty('lidar', 'visibility', vis(state.lidar));
+    syncLidarSlope();
     // the 10 m hillshade under it only blurs the lidar detail
     if (state.base === 'alpine') map.setLayoutProperty('al-hill', 'visibility', vis(!state.lidar));
     lidarNote();
   });
   map.on('zoomend', lidarNote);
+  ld.addEventListener('lidarnote', lidarNote);
   lidarNote();
   const ot = $('#osmToggle');
   ot.checked = osmOn;

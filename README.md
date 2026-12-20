@@ -8,7 +8,7 @@ A personal backcountry ski map, packaged as a single page (`index.html`) with no
   - Also OpenTopoMap, USGS topo and satellite. OpenTopoMap is faded when zoomed out, because its colouring tints all of Utah's high ground red-brown.
 - **Slope shading:** white under 20°, green 20–26°, dark green 27–29°, then orange/red/magenta/purple from 30° up.
 - **Aspect shading.**
-- **Lidar 1 m:** a sharp hillshade of USGS 3DEP lidar elevation (about 1 m, public domain), for seeing couloirs, cliff bands and gullies at zoom 12 and up. USGS renders the tiles on demand, so they take a few seconds to fill in. Slope colours and the 3D shape still use the 10–30 m elevation tiles.
+- **Lidar 1 m:** a sharp hillshade of USGS 3DEP lidar elevation (about 1 m, public domain), for seeing couloirs, cliff bands and gullies at zoom 12 and up. USGS renders the tiles on demand, so they take a few seconds to fill in. With Slope shading on, ticking it also switches the slope colours to 1 m lidar slope angles at zoom 12 and up (calculated by USGS). The 3D shape still uses the 10–30 m elevation tiles.
 - **Utah Avalanche Center danger by slope:**
   - Zone polygons and overall danger load live from api.avalanche.org.
   - You enter each day's danger rose (the 24-cell "pyramid") in the Forecast panel.
