@@ -182,6 +182,65 @@
   #wbs .wh button { background: none; border: 0; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; padding: 0 4px; }
   #wbs iframe { flex: 1; width: 100%; border: 0; background: #fff; }
 
+  /* floating map tools */
+  #tools { position: absolute; right: 10px; top: 10px; z-index: 3; display: flex; flex-direction: column; gap: 8px; }
+  .tool { width: 40px; height: 40px; border-radius: 10px; border: 0; background: #fff; color: #17202a; cursor: pointer;
+          box-shadow: 0 1px 4px rgba(0,0,0,.3); display: grid; place-items: center; padding: 0; }
+  .tool svg { width: 21px; height: 21px; }
+  .tool:hover { background: #f1f3f5; }
+  .tool.on { background: #1d4ed8; color: #fff; }
+  .tool.half { color: #1d4ed8; }
+  .tool.busy { opacity: .6; }
+  #locBtn.heading svg { transform: rotate(0deg); }
+  .sheet { position: absolute; z-index: 4; right: 60px; top: 10px; width: 340px; max-height: calc(100% - 20px);
+           background: var(--panel); color: var(--text); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.3);
+           display: flex; flex-direction: column; overflow: hidden; }
+  .sheet[hidden] { display: none; }
+  .sh-hd { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 6px 16px; }
+  .sh-x { border: 0; background: none; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 6px; }
+  .sh-body { overflow-y: auto; padding: 0 16px 14px; }
+  .sh-body section { border: 0; padding: 0; }
+  .sh-body section h2 { margin-top: 4px; }
+  .bar { height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; margin-top: 10px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  #cross { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; z-index: 2; pointer-events: none;
+           background: linear-gradient(#111,#111) center/2px 100% no-repeat, linear-gradient(#111,#111) center/100% 2px no-repeat;
+           filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+  #readout, #navbar, #drawbar { position: absolute; left: 50%; transform: translateX(-50%); z-index: 3; background: rgba(23,32,42,.92); color: #fff;
+            border-radius: 10px; padding: 7px 12px; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap;
+            box-shadow: 0 2px 8px rgba(0,0,0,.3); max-width: calc(100% - 120px); overflow: hidden; text-overflow: ellipsis; }
+  #readout { top: 10px; cursor: copy; }
+  #readout .sl, #navbar .sl { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 2px; vertical-align: -1px; }
+  #navbar { bottom: 34px; }
+  #navbar.off { background: rgba(180,35,24,.95); }
+  #drawbar { bottom: 34px; display: flex; gap: 8px; align-items: center; padding: 6px 8px 6px 12px; }
+  #drawbar[hidden] { display: none; }
+  #drawbar button { border: 0; border-radius: 7px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; background: #fff; color: #17202a; }
+  #drawbar button.go { background: #16a34a; color: #fff; }
+  #toast { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); z-index: 5; background: #17202a; color: #fff; padding: 8px 14px; border-radius: 999px; font-size: 13px; }
+  .me { width: 18px; height: 18px; border-radius: 50%; background: #1d7cf2; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 1px 4px rgba(0,0,0,.4); position: relative; }
+  .me-wrap { position: relative; width: 18px; height: 18px; pointer-events: none; }
+  .me-acc { position: absolute; left: 50%; top: 50%; border-radius: 50%; background: rgba(29,124,242,.14); border: 1px solid rgba(29,124,242,.4); transform: translate(-50%,-50%); }
+  .me-cone { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-origin: 0 0; display: none; }
+  .me-cone::before { content: ''; position: absolute; left: -22px; top: -46px; width: 44px; height: 46px;
+                     background: radial-gradient(ellipse at 50% 100%, rgba(29,124,242,.55), rgba(29,124,242,0) 70%);
+                     clip-path: polygon(50% 100%, 0 0, 100% 0); }
+  .me-wrap.has-heading .me-cone { display: block; }
+  .me-wrap .me { position: absolute; left: 0; top: 0; }
+  .pp-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .pp-btns button { border: 1px solid #d0d7de; background: #fff; border-radius: 7px; padding: 4px 8px; font: inherit; font-size: 12px; cursor: pointer; color: #17202a; }
+  .wx { margin-top: 6px; font-size: 12px; line-height: 1.35; }
+  .wx div { padding: 3px 0; border-top: 1px solid #eee; }
+  .dangerlist { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; }
+  #pins { list-style: none; margin: 0; padding: 0; }
+  #pins li { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  #pins li:last-child { border-bottom: 0; }
+  #pins li .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  #pins li .nm small { color: var(--muted); margin-left: 6px; }
+  #pins .x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 0 4px; }
+  #pins .empty { color: var(--muted); font-size: 12px; }
+  #saved .sh { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 0 4px; }
+
   @media (max-width: 760px) {
     #app { flex-direction: column; }
     #panel { width: 100%; max-height: 62vh; border-left: 0; border-top: 1px solid var(--border);
@@ -195,12 +254,45 @@
     input, select, textarea { font-size: 16px !important; }   /* stops iOS zooming in on focus */
     .viewbtn { top: max(10px, env(safe-area-inset-top)); }
     .maplibregl-ctrl-top-left { padding-top: env(safe-area-inset-top); }
+    #tools { top: max(10px, env(safe-area-inset-top)); }
+    .tool { width: 44px; height: 44px; }
+    /* sheets become bottom sheets over the map */
+    .sheet { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 75%; border-radius: 14px 14px 0 0; }
+    #readout { top: max(10px, env(safe-area-inset-top)); max-width: calc(100% - 130px); font-size: 12px; }
+    #navbar, #drawbar { bottom: 12px; }
   }
 </style>
 </head>
 <body>
 <div id="app">
-  <div id="map"><button id="viewBtn" class="viewbtn" title="Toggle 3D terrain">3D</button><button id="wbsBtn" class="viewbtn wbsbtn" title="Show the Wasatch Backcountry Skiing map side by side">WBS map</button></div>
+  <div id="map"><button id="viewBtn" class="viewbtn" title="Toggle 3D terrain">3D</button><button id="wbsBtn" class="viewbtn wbsbtn" title="Show the Wasatch Backcountry Skiing map side by side">WBS map</button>
+    <div id="tools">
+      <button id="layersBtn" class="tool" title="Map layers" aria-label="Map layers"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <button id="locBtn" class="tool" title="Show my location. Tap again to follow, again to turn the map with you." aria-label="My location"><svg viewBox="0 0 24 24"><path d="M12 2 4.5 20.3l.7.7L12 18l6.8 3 .7-.7Z" fill="currentColor"/></svg></button>
+      <button id="crossBtn" class="tool" title="Crosshair: elevation, slope and danger at the centre" aria-label="Crosshair readout"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="currentColor" stroke-width="2"/></svg></button>
+      <button id="drawFab" class="tool" title="Draw a route" aria-label="Draw a route"><svg viewBox="0 0 24 24"><circle cx="5" cy="19" r="2.5" fill="currentColor"/><circle cx="19" cy="5" r="2.5" fill="currentColor"/><path d="M6.5 17.5c3-3 1-6 5-7s4.5-2 6-4" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/></svg></button>
+      <button id="offBtn" class="tool" title="Save this area for offline use" aria-label="Save area offline"><svg viewBox="0 0 24 24"><path d="M12 3v11m-5-5 5 5 5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <div id="cross" hidden></div>
+    <div id="readout" hidden title="Tap to copy the coordinates"></div>
+    <div id="navbar" hidden></div>
+    <div id="drawbar" hidden></div>
+    <div id="toast" hidden></div>
+    <div id="layersSheet" class="sheet" hidden>
+      <div class="sh-hd"><b>Map layers</b><button class="sh-x" id="layersClose" aria-label="Close">×</button></div>
+      <div class="sh-body" id="layersBody"></div>
+    </div>
+    <div id="offSheet" class="sheet" hidden>
+      <div class="sh-hd"><b>Save area offline</b><button class="sh-x" id="offClose" aria-label="Close">×</button></div>
+      <div class="sh-body">
+        <p class="note" style="margin-top:0">Saves what's on screen now, down to close zoom, onto this device: the Alpine map, the elevation data that slope, aspect and danger shading are made from, USGS topo if it's your base map, and our lidar tiles where we have them. Topo and Satellite can't be bulk-saved; their providers don't allow it.</p>
+        <div id="offInfo" class="fc-line"></div>
+        <div class="bar"><i id="offBar"></i></div>
+        <div class="row" style="margin-top:10px"><button id="offGo" class="btn primary">Download</button><button id="offStop" class="btn" hidden>Stop</button></div>
+        <p class="note" id="offNote"></p>
+      </div>
+    </div>
+  </div>
   <section id="wbs" aria-label="Wasatch Backcountry Skiing map">
     <div class="wh"><b>Wasatch Backcountry Skiing</b><span class="sp" id="wbsNear">Live from wbskiing.com · © Steve Achelis</span><button id="wbsSync" title="Jump their map to the nearest named place to your map">↻</button><a href="https://wbskiing.com/desktop.php" target="_blank" rel="noopener">Open in tab ↗</a><button id="wbsClose" title="Close">×</button></div>
     <iframe id="wbsFrame" title="Wasatch Backcountry Skiing map" referrerpolicy="no-referrer"></iframe>
@@ -220,8 +312,8 @@
       </form>
     </section>
 
-    <section>
-      <h2>Map</h2>
+    <section id="mapSection">
+      <h2>Base map</h2>
       <div class="row">
         <label class="lbl">Base</label>
         <div class="seg" id="baseSeg">
@@ -229,6 +321,7 @@
           <button data-v="topo">Topo</button>
           <button data-v="usgs">USGS</button>
           <button data-v="sat">Satellite</button>
+          <button data-v="hybrid" title="Satellite with trails, roads, contours and labels on top">Hybrid</button>
         </div>
       </div>
       <div class="row">
@@ -279,6 +372,17 @@
         <span class="muted" title="Routes reconstructed from Wasatch Tours (Kelner &amp; Hanscom, 1976). Approximate.">Wasatch Tours guide: <span style="display:inline-block;width:12px;height:3px;background:#dc2626;vertical-align:middle;border-radius:2px"></span> up <span style="display:inline-block;width:12px;height:3px;background:#2563eb;vertical-align:middle;border-radius:2px;margin-left:4px"></span> down <span style="display:inline-block;width:12px;height:3px;background:#a21caf;vertical-align:middle;border-radius:2px;margin-left:4px"></span> tour</span>
       </div>
       <div class="row">
+        <label class="lbl">Public land</label>
+        <input id="landToggle" type="checkbox">
+        <span class="muted">who manages it (BLM data); uncoloured = private or unknown</span>
+      </div>
+      <div id="landLegend" class="legend" hidden></div>
+      <div class="row">
+        <label class="lbl">SNOTEL</label>
+        <input id="snotelToggle" type="checkbox">
+        <span class="muted" id="snotelNote">snow depth &amp; water at NRCS stations (Utah)</span>
+      </div>
+      <div class="row">
         <label class="lbl">3D relief</label>
         <input id="exag" type="range" min="1" max="2" step="0.1">
         <span id="exagVal" class="muted" style="width:28px"></span>
@@ -317,6 +421,11 @@
         <button id="clearBtn" class="btn">Clear</button>
         <button id="fitBtn" class="btn" title="Zoom to route">Fit</button>
       </div>
+      <div class="row">
+        <label class="lbl" for="snapToggle">Snap to trails</label>
+        <input id="snapToggle" type="checkbox">
+        <span class="muted">new legs follow mapped trails (BRouter, OpenStreetMap)</span>
+      </div>
       <div class="stats" id="stats"></div>
       <div class="fc-line" id="routeDanger"></div>
       <canvas id="profile"></canvas>
@@ -328,6 +437,8 @@
       <div class="row">
         <button id="gpxOut" class="btn">Export GPX</button>
         <button id="gpxIn" class="btn">Import GPX</button>
+        <button id="shareBtn" class="btn" title="Share a link to this route">Share</button>
+        <button id="followBtn" class="btn" title="Show distance and climb left as you go">Follow route</button>
         <input id="gpxFile" type="file" accept=".gpx,application/gpx+xml" hidden>
       </div>
       <p class="hint" id="routeHint"></p>
@@ -336,6 +447,12 @@
     <section>
       <h2>Saved routes</h2>
       <ul id="saved"></ul>
+    </section>
+
+    <section>
+      <h2>Pins</h2>
+      <ul id="pins" class="list"></ul>
+      <p class="hint">Long-press the map (right-click on a computer) to drop a pin, see the weather there, or start a route.</p>
     </section>
 
     <footer>
@@ -880,6 +997,10 @@ const overlayUrl = () => `bcterrain://${state.terr === 'off' ? 'slope' : state.t
 const vis = on => on ? 'visible' : 'none';
 const EMPTY = { type: 'FeatureCollection', features: [] };
 const ALPINE_IDS = alpineLayers(false).map(l => l.id);
+// the parts of Alpine drawn over the satellite photo in Hybrid
+const HYBRID_IDS = new Set(['al-river', 'al-contour', 'al-cliff', 'al-cliff-ticks', 'al-aerialway', 'al-path', 'al-road-case', 'al-road',
+  'al-boundary', 'al-park', 'al-contour-label', 'al-park-label', 'al-trail-label', 'al-ridge-label', 'al-saddle', 'al-peak',
+  'al-water-label', 'al-road-label', 'al-place-sm', 'al-place']);
 
 const map = new maplibregl.Map({
   container: 'map',
@@ -1023,7 +1144,6 @@ const map = new maplibregl.Map({
 });
 window.bcmap = map;   // handy for debugging in the browser console
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-left');
-map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false }), 'top-left');
 const scaleCtl = new maplibregl.ScaleControl({ unit: units, maxWidth: 120 });
 map.addControl(scaleCtl, 'bottom-left');
 
@@ -1050,8 +1170,13 @@ function refreshOverlay() {
   if (src && src.setTiles) src.setTiles([overlayUrl()]);
 }
 function applyBase() {
-  ['topo', 'usgs', 'sat'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(id === state.base)));
-  ALPINE_IDS.forEach(id => map.setLayoutProperty(id, 'visibility', vis(state.base === 'alpine')));
+  ['topo', 'usgs'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(id === state.base)));
+  map.setLayoutProperty('sat', 'visibility', vis(state.base === 'sat' || state.base === 'hybrid'));
+  ALPINE_IDS.forEach(id => map.setLayoutProperty(id, 'visibility',
+    vis(state.base === 'alpine' || (state.base === 'hybrid' && HYBRID_IDS.has(id)))));
+  // on photos, light contours read better than brown ones
+  map.setPaintProperty('al-contour', 'line-color', state.base === 'hybrid' ? '#fff7e8' : '#8a6a4a');
+  map.setPaintProperty('al-contour-label', 'text-color', state.base === 'hybrid' ? '#3b2a1a' : '#7a5c3e');
   if (state.base === 'alpine' && state.lidar) map.setLayoutProperty('al-hill', 'visibility', 'none');
   LS.set('base', state.base);
 }
@@ -1584,7 +1709,9 @@ function terrainHtml(t, ll) {
 }
 
 /* ---------- route ---------- */
-let route = (LS.get('current', []) || []).map(p => ({ lat: p[0], lng: p[1] }));
+const ptIn = p => ({ lat: p[0], lng: p[1], ...(p[2] ? { via: true } : {}) });
+const ptOut = p => p.via ? [+p.lat.toFixed(6), +p.lng.toFixed(6), 1] : [+p.lat.toFixed(6), +p.lng.toFixed(6)];
+let route = (LS.get('current', []) || []).map(ptIn);
 let drawMode = false;
 let samples = [];   // [{lat,lng,d,ele,slope,aspect}]
 let routeTotal = 0;
@@ -1606,12 +1733,15 @@ function renderRoute(reanalyze = true) {
   updateLine();
   vtxMarkers.forEach(m => m.remove());
   vtxMarkers = route.map((p, i) => {
+    if (p.via) return null;
     const el = document.createElement('div');
     el.className = i === 0 ? 'vtx start' : (i === route.length - 1 && route.length > 1) ? 'vtx end' : 'vtx';
     el.addEventListener('click', ev => {
       ev.stopPropagation();
       if (justDragged || !drawMode) return;
-      route.splice(i, 1);
+      let j = i;   // also drop the trail-snapped points leading to it
+      while (j > 0 && route[j - 1].via) j--;
+      route.splice(j, i - j + 1);
       renderRoute();
     });
     const m = new maplibregl.Marker({ element: el, draggable: true }).setLngLat([p.lng, p.lat]).addTo(map);
@@ -1619,12 +1749,12 @@ function renderRoute(reanalyze = true) {
     m.on('drag', () => { const ll = m.getLngLat(); route[i] = { lat: ll.lat, lng: ll.lng }; updateLine(); });
     m.on('dragend', () => { persistRoute(); analyze(); setTimeout(() => { justDragged = false; }, 50); });
     return m;
-  });
+  }).filter(Boolean);
   persistRoute();
   updateButtons();
   if (reanalyze) analyze();
 }
-function persistRoute() { LS.set('current', route.map(p => [+p.lat.toFixed(6), +p.lng.toFixed(6)])); }
+function persistRoute() { LS.set('current', route.map(ptOut)); }
 
 function setDraw(on) {
   drawMode = on;
@@ -1634,6 +1764,9 @@ function setDraw(on) {
   b.textContent = on ? 'Done drawing' : (route.length ? 'Add points' : 'Draw route');
   b.classList.toggle('active', on);
   map.doubleClickZoom[on ? 'disable' : 'enable']();
+  $('#drawFab').classList.toggle('on', on);
+  if (on) openSheet('layersSheet', false);
+  updateDrawbar();
   updateHint();
 }
 function updateButtons() {
@@ -1657,14 +1790,19 @@ map.on('click', async e => {
   const t = e.originalEvent && e.originalEvent.target;
   if (t && t.closest && t.closest('.maplibregl-marker')) return;
   const ll = { lat: e.lngLat.lat, lng: e.lngLat.lng };
-  if (drawMode) { route.push(ll); renderRoute(); return; }
+  if (Date.now() - lastLongPress < 800) return;
+  if (drawMode) { addRoutePoint(ll); return; }
   if (popup) popup.remove();
   let head = '';
-  const layers = [...(skiOn ? ['lift-line'] : []), ...(apprOn ? ['appr-th', 'ski-line', 'appr-line'] : []), ...(osmOn ? ['osm-th', 'osm-routes'] : []),
+  const layers = ['pin-dot', ...(snotelOn ? ['snotel-dot'] : []), ...(skiOn ? ['lift-line'] : []), ...(apprOn ? ['appr-th', 'ski-line', 'appr-line'] : []), ...(osmOn ? ['osm-th', 'osm-routes'] : []),
     ...(wt76On ? ['wt76-line', 'wt76-ref'] : [])];
   if (layers.length) {
     const p = e.point, hit = map.queryRenderedFeatures([[p.x - 6, p.y - 6], [p.x + 6, p.y + 6]], { layers })[0];
-    if (hit && hit.layer.id.startsWith('wt76')) {
+    if (hit && hit.layer.id === 'pin-dot') {
+      head = `<div class="tpop"><b>📍 ${esc(hit.properties.name)}</b></div><hr style="border:0;border-top:1px solid #ddd;margin:6px 0">`;
+    } else if (hit && hit.layer.id === 'snotel-dot') {
+      head = snotelHtml(hit.properties) + '<hr style="border:0;border-top:1px solid #ddd;margin:6px 0">';
+    } else if (hit && hit.layer.id.startsWith('wt76')) {
       const pr = hit.properties;
       head = `<div class="tpop"><b>${esc(pr.tour)}</b><br><small>${WT76_KIND[pr.kind] || pr.kind} · ${esc(pr.chapter)}</small>`
         + `<br>${esc(pr.label)}<br>${fmtDist(+pr.length_m)} · +${fmtElev(+pr.gain_m)} / −${fmtElev(+pr.loss_m)}`
@@ -1689,7 +1827,7 @@ map.on('click', async e => {
 });
 
 $('#drawBtn').addEventListener('click', () => { if (popup) popup.remove(); setDraw(!drawMode); });
-$('#undoBtn').addEventListener('click', () => { route.pop(); renderRoute(); });
+$('#undoBtn').addEventListener('click', undoPoint);
 $('#clearBtn').addEventListener('click', () => {
   if (route.length > 2 && !confirm('Clear the current route?')) return;
   route = []; $('#routeName').value = ''; renderRoute();
@@ -1704,7 +1842,7 @@ function fitRoute() {
 document.addEventListener('keydown', e => {
   if (e.target.matches('input, select')) return;
   if (e.key === 'Escape' && drawMode) setDraw(false);
-  if ((e.ctrlKey || e.metaKey) && e.key === 'z' && route.length) { e.preventDefault(); route.pop(); renderRoute(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z' && route.length) { e.preventDefault(); undoPoint(); }
 });
 
 function densify(pts) {
@@ -1765,6 +1903,8 @@ function renderStats() {
   const s = computeStats();
   const el = $('#stats');
   renderRouteDanger();
+  updateDrawbar();
+  updateNav();
   if (!s) { el.innerHTML = ''; return; }
   el.innerHTML = `
     <div class="stat"><b>${fmtDist(routeTotal)}</b><span>Distance</span></div>
@@ -1772,30 +1912,49 @@ function renderStats() {
     <div class="stat"><b>${fmtElev(s.loss)}</b><span>Loss</span></div>
     <div class="stat"><b>${fmtElev(s.hi)}</b><span>High point</span></div>
     <div class="stat ${s.maxSlope >= 30 ? 'warn' : ''}"><b>${s.maxSlope.toFixed(0)}°</b><span>Steepest terrain</span></div>
-    <div class="stat ${s.steep > 0 ? 'warn' : ''}"><b>${fmtShortDist(s.steep)}</b><span>On 30°+ slopes</span></div>`;
+    <div class="stat ${s.steep > 0 ? 'warn' : ''}"><b>${fmtShortDist(s.steep)}</b><span>On 30°+ slopes</span></div>
+    <div class="stat"><b>${fmtHours(munterHours(routeTotal, s.gain))}</b><span>Skin time (est.)</span></div>`;
 }
+// Munter's ski-touring pace: 4 "units" an hour, where a unit is 1 km or 100 m of climbing
+const munterHours = (m, gainM) => (m / 1000 + gainM / 100) / 4;
+const fmtHours = h => h < 1 ? `${Math.max(5, Math.round(h * 12) * 5)} min` : `${Math.floor(h)} h ${String(Math.round((h % 1) * 12) * 5).padStart(2, '0')}`;
 
+// Route sections on 30°+ slopes, coloured by today's danger rating there (or magenta outside forecast zones)
+const SEC = { steep: { color: '#c026d3', label: '30°+, no forecast' } };
+DANGER.forEach((d, i) => { if (d) SEC['d' + i] = { color: rgb(d.rgb), label: d.name }; });
+let secKeys = [];   // per sample: section key or null
+function routeSections() {
+  const feats = [], tally = {}, zr = new Map();
+  secKeys = samples.map(s => {
+    if (!(s.slope >= DANGER_MIN_SLOPE)) return null;
+    const z = zoneAt(s.lat, s.lng);
+    if (!z) return 'steep';
+    if (!zr.has(z)) zr.set(z, zoneRose(z));
+    const lvl = roseCell(zr.get(z), s.ele, s.aspect).level;
+    return lvl > 0 ? 'd' + lvl : 'steep';
+  });
+  let cur = null, coords = [];
+  const flush = () => { if (cur && coords.length > 1) feats.push({ type: 'Feature', properties: { color: SEC[cur].color }, geometry: { type: 'LineString', coordinates: coords } }); };
+  samples.forEach((s, i) => {
+    const k = secKeys[i];
+    if (i && k) tally[k] = (tally[k] || 0) + s.d - samples[i - 1].d;
+    if (k !== cur) { flush(); coords = i && k ? [[samples[i - 1].lng, samples[i - 1].lat]] : []; cur = k; }
+    coords.push([s.lng, s.lat]);
+  });
+  flush();
+  return { feats, tally };
+}
 function renderRouteDanger() {
   const el = $('#routeDanger');
-  if (samples.length < 2 || !zones.length) { el.innerHTML = ''; return; }
-  let worst = null, inZone = false, steep = false;
-  const zr = new Map();
-  for (const s of samples) {
-    const z = zoneAt(s.lat, s.lng);
-    if (!z) continue;
-    inZone = true;
-    if (s.slope < DANGER_MIN_SLOPE) continue;
-    steep = true;
-    if (!zr.has(z)) zr.set(z, zoneRose(z));
-    const cell = roseCell(zr.get(z), s.ele, s.aspect);
-    if (!worst || cell.level > worst.level) worst = { ...cell, zone: z };
-  }
-  if (!inZone) { el.innerHTML = '<span class="muted">Route is outside UAC forecast zones.</span>'; return; }
-  if (!steep) { el.innerHTML = `<span class="muted">Route doesn't cross ${DANGER_MIN_SLOPE}°+ slopes (check what's above you).</span>`; return; }
-  const dg = DANGER[worst.level];
-  el.innerHTML = `Highest danger on ${DANGER_MIN_SLOPE}°+ slopes crossed: ${dg
-    ? `<span class="sl" style="background:${rgb(dg.rgb)}"></span><b>${dg.name}</b>` : '<b>No rating</b>'}
-    <span class="muted">(${ASPECTS[worst.aspect]}, ${RINGS[worst.ring].toLowerCase()} elevation)</span>`;
+  const src = map.getSource('routeSec');
+  if (samples.length < 2) { el.innerHTML = ''; if (src) src.setData(EMPTY); return; }
+  const { feats, tally } = routeSections();
+  if (src) src.setData({ type: 'FeatureCollection', features: feats });
+  const keys = Object.keys(tally).sort((a, b) => (b === 'steep') - (a === 'steep') || b.localeCompare(a));
+  if (!keys.length) { el.innerHTML = `<span class="muted">No ${DANGER_MIN_SLOPE}°+ slopes on the line itself. Still check what's above you.</span>`; return; }
+  el.innerHTML = `On ${DANGER_MIN_SLOPE}°+ slopes (highlighted on the map):<div class="dangerlist">` + keys.map(k =>
+    `<span><span class="sl" style="background:${SEC[k].color}"></span><b>${SEC[k].label}</b> ${fmtShortDist(tally[k])}</span>`).join('') + '</div>'
+    + (zones.length ? '' : '<span class="muted">Forecast zones still loading.</span>');
 }
 
 /* ---------- forecast panel ---------- */
@@ -2047,7 +2206,7 @@ $('#saved').addEventListener('click', e => {
   const nm = e.target.closest('.nm');
   if (nm) {
     const r = saved[+nm.dataset.i];
-    route = r.points.map(p => ({ lat: p[0], lng: p[1] }));
+    route = r.points.map(ptIn);
     $('#routeName').value = r.name;
     setDraw(false); renderRoute(); fitRoute();
   }
@@ -2055,7 +2214,7 @@ $('#saved').addEventListener('click', e => {
 $('#saveBtn').addEventListener('click', () => {
   const name = $('#routeName').value.trim() || `Route ${saved.length + 1}`;
   $('#routeName').value = name;
-  const entry = { name, points: route.map(p => [+p.lat.toFixed(6), +p.lng.toFixed(6)]), dist: routeTotal, saved: Date.now() };
+  const entry = { name, points: route.map(ptOut), dist: routeTotal, saved: Date.now() };
   const existing = saved.findIndex(r => r.name === name);
   if (existing >= 0) saved[existing] = entry; else saved.unshift(entry);
   LS.set('routes', saved);
@@ -2065,7 +2224,7 @@ $('#saveBtn').addEventListener('click', () => {
 /* ---------- controls ---------- */
 segInit($('#unitSeg'), units, v => {
   units = v; LS.set('units', v);
-  scaleCtl.setUnit(v); renderStats(); drawProfile(); renderSaved();
+  scaleCtl.setUnit(v); renderStats(); drawProfile(); renderSaved(); renderPins(); applySnotel(); updateNav(); updateReadout();
   if (map.getLayer('peak-label')) map.setLayoutProperty('peak-label', 'text-field', peakText());
   const cs = map.getSource('contours');
   if (cs && cs.setTiles) cs.setTiles([contourUrl()]);
@@ -2088,6 +2247,555 @@ if (isPhone()) {
   // the credits box starts open on small screens and covers the map; start it closed
   map.once('load', () => document.querySelectorAll('.maplibregl-ctrl-attrib.maplibregl-compact-show')
     .forEach(el => { el.classList.remove('maplibregl-compact-show'); el.removeAttribute('open'); }));
+}
+
+/* ==================== navigation tools ==================== */
+const toast = (msg, ms = 2400) => {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => { t.hidden = true; }, ms);
+};
+const fmtLL = ll => `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}`;
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast('Copied ' + text); } catch { prompt('Copy this:', text); }
+}
+const HR = '<hr style="border:0;border-top:1px solid #ddd;margin:6px 0">';
+const dangerSpan = (ll, t) => {
+  const z = zoneAt(ll.lat, ll.lng);
+  if (!z) return '';
+  const dg = DANGER[roseCell(zoneRose(z), t.ele, t.aspect).level];
+  return dg ? `<span class="sl" style="background:${rgb(dg.rgb)}"></span>${dg.name}` : 'No rating';
+};
+
+/* ---------- layers sheet (the old "Map" panel section lives here now) ---------- */
+function openSheet(id, on) {
+  ['layersSheet', 'offSheet'].forEach(s => { if (s !== id) $('#' + s).hidden = true; });
+  $('#' + id).hidden = !on;
+  $('#layersBtn').classList.toggle('on', id === 'layersSheet' && on);
+  $('#offBtn').classList.toggle('on', id === 'offSheet' && on);
+  if (on && isPhone()) setPanel(true);
+}
+
+/* ---------- my location: show → follow → follow + turn map with you ---------- */
+const loc = { mode: 'off', pos: null, acc: 0, heading: null, watch: null, marker: null, lastTurn: 0 };
+function locMarker() {
+  if (loc.marker) return loc.marker;
+  const w = document.createElement('div');
+  w.className = 'me-wrap';
+  w.innerHTML = '<div class="me-acc"></div><div class="me-cone"></div><div class="me"></div>';
+  loc.marker = new maplibregl.Marker({ element: w, rotationAlignment: 'map', pitchAlignment: 'map' });
+  return loc.marker;
+}
+function sizeAcc() {
+  if (!loc.pos || !loc.marker) return;
+  const mpp = EARTH_C * Math.cos(loc.pos.lat * D2R) / (512 * 2 ** map.getZoom());
+  const px = Math.min(600, Math.max(0, 2 * loc.acc / mpp));
+  const a = loc.marker.getElement().querySelector('.me-acc');
+  a.style.width = a.style.height = px + 'px';
+}
+function setLocMode(mode) {
+  loc.mode = mode;
+  const b = $('#locBtn');
+  b.classList.toggle('on', mode === 'follow' || mode === 'heading');
+  b.classList.toggle('half', mode === 'show');
+  b.title = { off: 'Show my location', show: 'Centre on me', follow: 'Turn the map with me', heading: 'Stop following' }[mode];
+  if (mode === 'off') {
+    if (loc.watch != null) navigator.geolocation.clearWatch(loc.watch);
+    loc.watch = null; loc.pos = null;
+    if (loc.marker) loc.marker.remove();
+    if (navOn) setNav(false);
+    if (map.getBearing() !== 0) map.easeTo({ bearing: 0, duration: 500 });
+    return;
+  }
+  if (mode === 'follow' && map.getBearing() !== 0) map.easeTo({ bearing: 0, duration: 500 });
+  if (loc.watch == null) {
+    if (!navigator.geolocation) { toast('This browser has no location access.'); return setLocMode('off'); }
+    loc.watch = navigator.geolocation.watchPosition(onPos, err => {
+      toast(err.code === 1 ? 'Location is blocked. Allow it for this site in your browser settings.' : 'Can’t get your location right now.');
+      if (!loc.pos) setLocMode('off');
+    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  } else if (loc.pos) recentre(true);
+}
+function recentre(first) {
+  if (!loc.pos) return;
+  const o = { center: [loc.pos.lng, loc.pos.lat], duration: first ? 900 : 500 };
+  if (first && map.getZoom() < 13) o.zoom = 14;
+  if (loc.mode === 'heading' && loc.heading != null) o.bearing = loc.heading;
+  map.easeTo(o);
+}
+function onPos(p) {
+  const first = !loc.pos;
+  loc.pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+  loc.acc = p.coords.accuracy || 0;
+  // while moving, the GPS course is a better heading than the compass
+  if (p.coords.heading != null && !Number.isNaN(p.coords.heading) && (p.coords.speed || 0) > 1) setHeading(p.coords.heading);
+  locMarker().setLngLat([loc.pos.lng, loc.pos.lat]).addTo(map);
+  sizeAcc();
+  if (loc.mode === 'follow' || loc.mode === 'heading') recentre(first);
+  updateNav();
+}
+function setHeading(h) {
+  loc.heading = (h + 360) % 360;
+  const m = locMarker();
+  m.setRotation(loc.heading);
+  m.getElement().classList.add('has-heading');
+  const now = Date.now();
+  if (loc.mode === 'heading' && loc.pos && now - loc.lastTurn > 250 && Math.abs(((map.getBearing() - loc.heading + 540) % 360) - 180) > 4) {
+    loc.lastTurn = now;
+    map.easeTo({ bearing: loc.heading, center: [loc.pos.lng, loc.pos.lat], duration: 240 });
+  }
+}
+function onOrient(e) {
+  let h = null;
+  if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;                // iPhone
+  else if (e.absolute && typeof e.alpha === 'number') h = 360 - e.alpha;                       // Android
+  if (h == null) return;
+  const sc = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+  setHeading(h + sc);
+}
+let orientOn = false;
+async function startCompass() {
+  if (orientOn) return;
+  try {
+    // iPhones ask for permission, and only from a tap
+    if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
+      if (await DeviceOrientationEvent.requestPermission() !== 'granted') return;
+    }
+  } catch { return; }
+  orientOn = true;
+  addEventListener('ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation', onOrient);
+}
+
+/* ---------- crosshair readout ---------- */
+let crossOn = false, readTimer = null, readTok = 0;
+function updateReadout() {
+  if (!crossOn) return;
+  clearTimeout(readTimer);
+  readTimer = setTimeout(async () => {
+    const c = map.getCenter(), ll = { lat: c.lat, lng: c.lng }, tok = ++readTok;
+    try {
+      const t = await terrainAt(ll.lat, ll.lng);
+      if (tok !== readTok) return;
+      const b = slopeBand(t.slope), dg = dangerSpan(ll, t);
+      $('#readout').innerHTML = `${fmtLL(ll)} · <b>${fmtElev(t.ele)}</b> · ${b >= 0 ? `<span class="sl" style="background:${rgb(SLOPE_BANDS[b].rgb)}"></span>` : ''}<b>${t.slope.toFixed(0)}°</b> ${ASPECTS[aspectIdx(t.aspect)]}${dg ? ' · ' + dg : ''}`;
+    } catch { $('#readout').textContent = fmtLL(ll); }
+  }, 120);
+}
+function setCross(on) {
+  crossOn = on;
+  $('#cross').hidden = $('#readout').hidden = !on;
+  $('#crossBtn').classList.toggle('on', on);
+  if (on) updateReadout();
+}
+
+/* ---------- long-press menu: pin, route, weather ---------- */
+let lastLongPress = 0, menuPopup = null;
+async function pointMenu(lngLat) {
+  if (Date.now() - lastLongPress < 700) return;
+  lastLongPress = Date.now();
+  if (popup) popup.remove();
+  if (menuPopup) menuPopup.remove();
+  const ll = { lat: lngLat.lat, lng: lngLat.lng };
+  const pop = menuPopup = new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(lngLat)
+    .setHTML('<div class="tpop">Loading…</div>').addTo(map);
+  let info = '';
+  try { info = terrainHtml(await terrainAt(ll.lat, ll.lng), ll); } catch { info = `<div class="tpop">${fmtLL(ll)}</div>`; }
+  if (pop !== menuPopup) return;
+  pop.setHTML(info + `<div class="pp-btns">
+      <button data-a="pin">📍 Save pin</button><button data-a="route">➕ Route here</button>
+      <button data-a="wx">☁ Weather</button><button data-a="copy">⧉ Copy</button></div><div class="wx"></div>`);
+  pop.getElement().querySelector('.pp-btns').addEventListener('click', async e => {
+    const a = e.target.closest('button') && e.target.closest('button').dataset.a;
+    if (a === 'pin') { const name = prompt('Name this pin', `Pin ${pins.length + 1}`); if (name !== null) { addPin(ll, name.trim() || `Pin ${pins.length + 1}`); pop.remove(); } }
+    if (a === 'route') { pop.remove(); addRoutePoint(ll); toast(route.length < 2 ? 'Route started. Long-press or draw to add more.' : 'Added to route'); }
+    if (a === 'copy') copyText(fmtLL(ll));
+    if (a === 'wx') {
+      const box = pop.getElement().querySelector('.wx');
+      box.textContent = 'Loading forecast…';
+      box.innerHTML = await weatherHtml(ll);
+    }
+  });
+}
+// touch: hold one finger still for about half a second
+(() => {
+  const el = map.getCanvasContainer();
+  let lp = null;
+  const cancel = () => { if (lp) clearTimeout(lp.t); lp = null; };
+  el.addEventListener('touchstart', e => {
+    cancel();
+    if (e.touches.length !== 1) return;
+    const t = e.touches[0], r = el.getBoundingClientRect();
+    const pt = [t.clientX - r.left, t.clientY - r.top];
+    lp = { x: t.clientX, y: t.clientY, t: setTimeout(() => { if (navigator.vibrate) navigator.vibrate(12); pointMenu(map.unproject(pt)); }, 550) };
+  }, { passive: true });
+  el.addEventListener('touchmove', e => { if (lp && Math.hypot(e.touches[0].clientX - lp.x, e.touches[0].clientY - lp.y) > 10) cancel(); }, { passive: true });
+  el.addEventListener('touchend', cancel, { passive: true });
+  el.addEventListener('touchcancel', cancel, { passive: true });
+})();
+map.on('contextmenu', e => { if (e.originalEvent && e.originalEvent.preventDefault) e.originalEvent.preventDefault(); pointMenu(e.lngLat); });
+
+// National Weather Service point forecast (US only)
+const wxCache = new Map();
+async function weatherHtml(ll) {
+  const key = ll.lat.toFixed(3) + ',' + ll.lng.toFixed(3);
+  try {
+    if (!wxCache.has(key)) wxCache.set(key, (async () => {
+      const pt = await fetch(`https://api.weather.gov/points/${ll.lat.toFixed(4)},${ll.lng.toFixed(4)}`).then(r => r.ok ? r.json() : Promise.reject(r.status));
+      return fetch(pt.properties.forecast).then(r => r.ok ? r.json() : Promise.reject(r.status));
+    })());
+    const f = await wxCache.get(key);
+    const tmp = (v, u) => units === 'imperial' || u !== 'F' ? `${v}°${u}` : `${Math.round((v - 32) * 5 / 9)}°C`;
+    return '<b>NWS forecast</b>' + f.properties.periods.slice(0, 6).map(p =>
+      `<div><b>${esc(p.name)}</b> ${tmp(p.temperature, p.temperatureUnit)} · ${esc(p.shortForecast)} · wind ${esc(p.windSpeed)} ${esc(p.windDirection)}</div>`).join('');
+  } catch { wxCache.delete(key); return '<span class="muted">Forecast unavailable here (the National Weather Service covers the US only).</span>'; }
+}
+
+/* ---------- pins ---------- */
+let pins = LS.get('pins', []);
+function savePins() {
+  LS.set('pins', pins);
+  const src = map.getSource('pins');
+  if (src) src.setData({ type: 'FeatureCollection', features: pins.map((p, i) => ({ type: 'Feature', properties: { name: p.name, i }, geometry: { type: 'Point', coordinates: [p.lng, p.lat] } })) });
+  renderPins();
+}
+function addPin(ll, name) {
+  pins.unshift({ name, lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6), t: Date.now() });
+  savePins();
+  toast(`Saved “${name}”`);
+}
+function renderPins() {
+  const ul = $('#pins');
+  if (!ul) return;
+  ul.innerHTML = pins.length ? pins.map((p, i) => `<li><span class="nm" data-i="${i}" title="Go to pin">📍 ${esc(p.name)}<small>${fmtLL(p)}</small></span>
+      <button class="x" data-share="${i}" title="Share">⤴</button><button class="x" data-del="${i}" title="Delete">×</button></li>`).join('')
+    : '<li class="empty">No pins yet.</li>';
+}
+$('#pins').addEventListener('click', e => {
+  const d = e.target.closest('[data-del]'), sh = e.target.closest('[data-share]'), nm = e.target.closest('.nm');
+  if (d) { const p = pins[+d.dataset.del]; if (confirm(`Delete “${p.name}”?`)) { pins.splice(+d.dataset.del, 1); savePins(); } return; }
+  if (sh) { const p = pins[+sh.dataset.share]; shareOrCopy(p.name, `https://maps.google.com/?q=${p.lat},${p.lng}`, `${p.name}: ${fmtLL(p)}`); return; }
+  if (nm) { const p = pins[+nm.dataset.i]; if (isPhone()) setPanel(true); map.flyTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 14) }); }
+});
+async function shareOrCopy(title, url, text) {
+  if (navigator.share) { try { await navigator.share({ title, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  copyText(url);
+}
+
+/* ---------- drawing: trail snapping, undo, the on-map draw bar ---------- */
+let snapOn = LS.get('snap', false), routeQueue = Promise.resolve(), routing = 0;
+function addRoutePoint(ll) {
+  routeQueue = routeQueue.then(() => addRoutePointNow(ll));
+  return routeQueue;
+}
+async function addRoutePointNow(ll) {
+  const prev = route[route.length - 1];
+  if (snapOn && prev) {
+    routing++; updateDrawbar();
+    try {
+      const url = `https://brouter.de/brouter?lonlats=${prev.lng.toFixed(6)},${prev.lat.toFixed(6)}|${ll.lng.toFixed(6)},${ll.lat.toFixed(6)}&profile=hiking-mountain&alternativeidx=0&format=geojson`;
+      const j = await fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error(r.status)));
+      const cs = j.features[0].geometry.coordinates.map(c => ({ lat: c[1], lng: c[0] }));
+      // the trail path between the two points, thinned, without its ends (those are our own points)
+      const mid = simplify(cs, 4).slice(1, -1).map(p => ({ lat: p.lat, lng: p.lng, via: true }));
+      // BRouter ends on the trail nearest the tap: keep that end point too if the tap was off-trail
+      const end = cs[cs.length - 1];
+      if (dist(end, ll) > 15) mid.push({ lat: end.lat, lng: end.lng, via: true });
+      route.push(...mid);
+    } catch { toast('No trail route found here, so this leg is a straight line.'); }
+    finally { routing--; }
+  }
+  route.push({ lat: ll.lat, lng: ll.lng });
+  renderRoute();
+}
+function undoPoint() {
+  if (!route.length) return;
+  route.pop();
+  while (route.length && route[route.length - 1].via) route.pop();
+  renderRoute();
+}
+function updateDrawbar() {
+  const bar = $('#drawbar');
+  bar.hidden = !drawMode;
+  if (!drawMode) return;
+  const s = computeStats();
+  const worst = Object.keys(routeSections().tally).filter(k => k !== 'steep').sort().pop();
+  const info = routing ? 'Finding trail…'
+    : route.length < 2 ? (route.length ? 'Tap the next point' : 'Tap the map to start')
+    : `${fmtDist(routeTotal)} · +${s ? fmtElev(s.gain) : '…'}${worst ? ` · <span class="sl" style="background:${SEC[worst].color};display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px"></span> ${SEC[worst].label}` : ''}`;
+  bar.innerHTML = `<span>${info}</span><button data-a="undo" ${route.length ? '' : 'disabled'}>Undo</button><button class="go" data-a="done">Done</button>`;
+}
+$('#drawbar').addEventListener('click', e => {
+  const a = e.target.closest('button') && e.target.closest('button').dataset.a;
+  if (a === 'undo') undoPoint();
+  if (a === 'done') {
+    setDraw(false);
+    if (isPhone() && route.length > 1) { setPanel(false); setTimeout(() => $('#stats').scrollIntoView({ block: 'center', behavior: 'smooth' }), 250); }
+  }
+});
+
+/* ---------- share a route as a link ---------- */
+function encPoly(pts) {
+  let out = '', pl = 0, pg = 0;
+  const enc = v => { v = v < 0 ? ~(v << 1) : v << 1; let s = ''; while (v >= 0x20) { s += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } return s + String.fromCharCode(v + 63); };
+  for (const p of pts) { const la = Math.round(p.lat * 1e5), lg = Math.round(p.lng * 1e5); out += enc(la - pl) + enc(lg - pg); pl = la; pg = lg; }
+  return out;
+}
+function decPoly(str) {
+  const pts = []; let i = 0, la = 0, lg = 0;
+  const dec = () => { let r = 0, sh = 0, b; do { b = str.charCodeAt(i++) - 63; r |= (b & 0x1f) << sh; sh += 5; } while (b >= 0x20); return r & 1 ? ~(r >> 1) : r >> 1; };
+  while (i < str.length) { la += dec(); lg += dec(); pts.push({ lat: la / 1e5, lng: lg / 1e5 }); }
+  return pts;
+}
+$('#shareBtn').addEventListener('click', () => {
+  if (route.length < 2) return toast('Draw a route first.');
+  const name = $('#routeName').value.trim() || 'Route';
+  // which points are your own (handles) vs trail-snapped, as run lengths
+  const runs = []; let cur = 1, n = 0;
+  route.forEach(p => { const f = p.via ? 0 : 1; if (f === cur) n++; else { runs.push(n); cur = f; n = 1; } });
+  runs.push(n);
+  const url = location.origin + location.pathname + '#r=' + encodeURIComponent(name) + '!' + encodeURIComponent(encPoly(route)) + '!' + runs.join('.');
+  shareOrCopy(name, url, `${name}: ${fmtDist(routeTotal)}`);
+});
+function loadSharedRoute() {
+  const m = location.hash.match(/^#r=([^!]*)!([^!]*)!?([\d.]*)/);
+  if (!m) return;
+  try {
+    const pts = decPoly(decodeURIComponent(m[2]));
+    const runs = (m[3] || String(pts.length)).split('.').map(Number);
+    let k = 0, flag = 1;
+    runs.forEach(n => { for (let j = 0; j < n && k < pts.length; j++, k++) if (!flag) pts[k].via = true; flag ^= 1; });
+    if (pts.length > 1) pts[pts.length - 1].via = false;
+    route = pts.map(p => p.via ? p : { lat: p.lat, lng: p.lng });
+    $('#routeName').value = decodeURIComponent(m[1]);
+    renderRoute(); fitRoute();
+    toast(`Loaded shared route “${decodeURIComponent(m[1])}”. Save it to keep it.`, 3500);
+  } catch { toast('That route link looks broken.'); }
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
+/* ---------- follow a route: distance and climb left ---------- */
+let navOn = false;
+function setNav(on) {
+  navOn = on;
+  $('#followBtn').classList.toggle('primary', on);
+  $('#followBtn').textContent = on ? 'Stop following' : 'Follow route';
+  $('#navbar').hidden = !on;
+  if (on && loc.mode === 'off') setLocMode('follow');
+  updateNav();
+}
+function updateNav() {
+  if (!navOn) return;
+  const bar = $('#navbar');
+  bar.classList.remove('off');
+  if (samples.length < 2) { bar.textContent = 'Draw or load a route to follow.'; return; }
+  if (!loc.pos) { bar.textContent = 'Waiting for your location…'; return; }
+  let bi = 0, bd = Infinity;
+  samples.forEach((s, i) => { const d = dist(loc.pos, s); if (d < bd) { bd = d; bi = i; } });
+  let gainLeft = 0;
+  for (let i = bi + 1; i < samples.length; i++) { const dz = samples[i].ele - samples[i - 1].ele; if (dz > 0) gainLeft += dz; }
+  const left = routeTotal - samples[bi].d;
+  let next = '';
+  for (let i = bi + 1; i < samples.length; i++) if (secKeys[i]) {
+    next = ` · <span class="sl" style="background:${SEC[secKeys[i]].color}"></span>${SEC[secKeys[i]].label} in ${fmtShortDist(samples[i].d - samples[bi].d)}`;
+    break;
+  }
+  if (bd > 60) { bar.classList.add('off'); bar.innerHTML = `Off route · ${fmtShortDist(bd)} from the line · ${fmtDist(left)} left`; return; }
+  bar.innerHTML = left < 30 ? 'You’ve reached the end of the route.' : `${fmtDist(left)} to go · +${fmtElev(gainLeft * 0.9)} climb${next}`;
+}
+$('#followBtn').addEventListener('click', () => setNav(!navOn));
+
+/* ---------- save an area for offline use ---------- */
+const OFF_CACHE = 'tiles-v1';   // the service worker's tile store (sw.js)
+let offPlan = null, offStop = false;
+const tileRange = (b, z) => {
+  const n = 2 ** z, x = lng => Math.floor((lng + 180) / 360 * n);
+  const y = lat => { const r = lat * D2R; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n); };
+  return [x(b.getWest()), y(b.getNorth()), x(b.getEast()), y(b.getSouth())];
+};
+async function planOffline() {
+  const b = map.getBounds(), z0 = Math.max(8, Math.floor(map.getZoom()) - 1);
+  const src = map.getSource('alpine');
+  let vt = src && src.tiles && src.tiles[0];
+  if (!vt) { try { vt = (await fetch('https://tiles.openfreemap.org/planet').then(r => r.json())).tiles[0]; } catch {} }
+  const sets = [{ name: 'elevation', tpl: DEM_TPL, max: 15, kb: 90 }];
+  if (vt) sets.push({ name: 'Alpine map', tpl: vt, max: 14, kb: 30 });
+  if (state.base === 'usgs') sets.push({ name: 'USGS topo', tpl: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}', max: 15, kb: 35 });
+  const urls = [], kbs = [];
+  for (const s of sets) for (let z = Math.min(z0, s.max); z <= s.max; z++) {
+    const [x0, y0, x1, y1] = tileRange(b, z);
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { urls.push(s.tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y)); kbs.push(s.kb); }
+  }
+  // our lidar tiles where we have them
+  for (let z = LIDAR_LOCAL.minzoom; z <= LIDAR_LOCAL.maxzoom; z++) {
+    const [x0, y0, x1, y1] = tileRange(b, z);
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if (inLidarLocal(z, x, y))
+      for (const k of ['hs', 'slope']) { urls.push(new URL(`tiles/lidar/${k}/${z}/${x}/${y}.${LIDAR_KIND[k].ext}`, location.href).href); kbs.push(25); }
+  }
+  return { urls, mb: kbs.reduce((a, b) => a + b, 0) / 1024, sets: sets.map(s => s.name) };
+}
+async function showOffline() {
+  openSheet('offSheet', true);
+  $('#offInfo').textContent = 'Working out the size…';
+  offPlan = await planOffline();
+  const big = offPlan.urls.length > 6000;
+  $('#offInfo').innerHTML = big ? `<b>That's too big</b> (${offPlan.urls.length.toLocaleString()} tiles). Zoom in to a smaller area first.`
+    : `About <b>${offPlan.mb.toFixed(0)} MB</b> (${offPlan.urls.length.toLocaleString()} tiles): ${offPlan.sets.join(', ')}${offPlan.urls.some(u => u.includes('/tiles/lidar/')) ? ', lidar' : ''}, zoom ${Math.max(8, Math.floor(map.getZoom()) - 1)}–15.`;
+  $('#offGo').disabled = big;
+  $('#offBar').style.width = '0';
+  $('#offNote').textContent = navigator.serviceWorker && navigator.serviceWorker.controller ? ''
+    : 'Note: offline use needs the hosted site (https) opened once, so this browser can serve saved tiles.';
+}
+$('#offBtn').addEventListener('click', () => $('#offSheet').hidden ? showOffline() : openSheet('offSheet', false));
+$('#offClose').addEventListener('click', () => openSheet('offSheet', false));
+$('#offStop').addEventListener('click', () => { offStop = true; });
+$('#offGo').addEventListener('click', async () => {
+  if (!offPlan || !('caches' in window)) return toast('This browser can’t save maps offline.');
+  offStop = false;
+  $('#offGo').disabled = true; $('#offStop').hidden = false;
+  const cache = await caches.open(OFF_CACHE), urls = offPlan.urls;
+  let done = 0, failed = 0, bytes = 0, i = 0;
+  const worker = async () => {
+    while (i < urls.length && !offStop) {
+      const u = urls[i++];
+      try {
+        if (!(await cache.match(u))) {
+          const r = await fetch(u, { mode: 'cors' });
+          if (r.ok) { const blob = await r.clone().blob(); bytes += blob.size; await cache.put(u, r); } else failed++;
+        }
+      } catch { failed++; }
+      done++;
+      if (done % 10 === 0 || done === urls.length) {
+        $('#offBar').style.width = (100 * done / urls.length).toFixed(1) + '%';
+        $('#offInfo').innerHTML = `Saving… ${done.toLocaleString()} / ${urls.length.toLocaleString()} tiles · ${(bytes / 1048576).toFixed(0)} MB new`;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  $('#offStop').hidden = true; $('#offGo').disabled = false;
+  $('#offInfo').innerHTML = offStop ? `Stopped after ${done.toLocaleString()} tiles.`
+    : `<b>Saved.</b> ${done.toLocaleString()} tiles${failed ? ` (${failed} failed: try again to fill gaps)` : ''}. This area now works without signal.`;
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();   // ask the browser not to clear it
+});
+
+/* ---------- public land (BLM Surface Management Agency) ---------- */
+const LAND_SVC = 'https://gis.blm.gov/arcgis/rest/services/lands/BLM_Natl_SMA_Cached_without_PriUnk/MapServer';
+let landOn = LS.get('land', false), landLegendDone = false;
+async function applyLand() {
+  LS.set('land', landOn);
+  map.setLayoutProperty('land', 'visibility', vis(landOn));
+  $('#landLegend').hidden = !landOn;
+  if (landOn && !landLegendDone) {
+    landLegendDone = true;
+    try {
+      const j = await fetch(LAND_SVC + '/legend?f=json').then(r => r.json());
+      const items = j.layers.flatMap(l => l.legend).filter(x => x.label && !/unknown|private/i.test(x.label));
+      const seen = new Set();
+      $('#landLegend').innerHTML = items.filter(x => !seen.has(x.label) && seen.add(x.label)).slice(0, 12).map(x =>
+        `<div><img class="sw" alt="" src="data:${x.contentType};base64,${x.imageData}">${esc(x.label.replace(/^.*?- /, ''))}</div>`).join('');
+    } catch { landLegendDone = false; }
+  }
+}
+
+/* ---------- SNOTEL snow stations (NRCS) ---------- */
+const AWDB = 'https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1';
+let snotelOn = LS.get('snotel', false), snotelFc = null, snotelLoading = null;
+async function loadSnotel() {
+  const st = await fetch(`${AWDB}/stations?stationTriplets=*:UT:SNTL&returnForecastPointMetadata=false&returnReservoirMetadata=false&returnStationElements=false`).then(r => r.json());
+  const end = new Date(), beg = new Date(end - 8 * 864e5), d = x => x.toLocaleDateString('en-CA');
+  const data = await fetch(`${AWDB}/data?stationTriplets=${st.map(s => s.stationTriplet).join(',')}&elements=SNWD,WTEQ&duration=DAILY&beginDate=${d(beg)}&endDate=${d(end)}`).then(r => r.json());
+  const byId = new Map(data.map(x => [x.stationTriplet, x.data]));
+  snotelFc = { type: 'FeatureCollection', features: st.map(s => {
+    const el = code => { const e = (byId.get(s.stationTriplet) || []).find(x => x.stationElement.elementCode === code); return e ? e.values.filter(v => v.value != null) : []; };
+    const sd = el('SNWD'), we = el('WTEQ'), last = sd[sd.length - 1];
+    return { type: 'Feature', geometry: { type: 'Point', coordinates: [s.longitude, s.latitude] }, properties: {
+      name: s.name, id: s.stationId, elev_ft: s.elevation,
+      depth: last ? last.value : null, date: last ? last.date : '',
+      d24: sd.length > 1 ? last.value - sd[sd.length - 2].value : null,
+      d7: sd.length > 1 ? last.value - sd[0].value : null,
+      swe: we.length ? we[we.length - 1].value : null } };
+  }).filter(f => f.properties.depth != null) };
+}
+async function applySnotel() {
+  LS.set('snotel', snotelOn);
+  ['snotel-dot', 'snotel-label'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(snotelOn)));
+  if (!snotelOn) return;
+  map.setLayoutProperty('snotel-label', 'text-field', units === 'imperial'
+    ? ['concat', ['to-string', ['get', 'depth']], '″'] : ['concat', ['to-string', ['round', ['*', ['get', 'depth'], 2.54]]], ' cm']);
+  if (!snotelFc) {
+    $('#snotelNote').textContent = 'Loading stations…';
+    try { await (snotelLoading = snotelLoading || loadSnotel()); }
+    catch { snotelLoading = null; $('#snotelNote').textContent = 'Couldn’t reach NRCS. Try again later.'; return; }
+    $('#snotelNote').textContent = `${snotelFc.features.length} Utah stations, snow depth (tap one for more)`;
+  }
+  map.getSource('snotel').setData(snotelFc);
+}
+function snotelHtml(p) {
+  const L = v => v == null ? '–' : units === 'imperial' ? `${v}″` : `${Math.round(v * 2.54)} cm`;
+  const ch = v => v == null ? '–' : (v > 0 ? '+' : '') + L(v);
+  return `<div class="tpop"><b>❄ ${esc(p.name)} SNOTEL</b> <small>${fmtElev(p.elev_ft * FT)}</small><br>
+    Snow depth <b>${L(p.depth)}</b> · water <b>${L(p.swe)}</b><br>
+    Change: 24 h <b>${ch(p.d24)}</b> · 7 days <b>${ch(p.d7)}</b><br>
+    <small>${esc(p.date)} · <a href="https://wcc.sc.egov.usda.gov/nwcc/site?sitenum=${encodeURIComponent(p.id)}" target="_blank" rel="noopener">NRCS station page ↗</a></small></div>`;
+}
+
+/* ---------- wire it all up once the map is ready ---------- */
+function initNav() {
+  // the map controls now live in a floating sheet opened from the Layers button
+  $('#layersBody').appendChild($('#mapSection'));
+  $('#layersBtn').addEventListener('click', () => openSheet('layersSheet', $('#layersSheet').hidden));
+  $('#layersClose').addEventListener('click', () => openSheet('layersSheet', false));
+
+  map.addSource('routeSec', { type: 'geojson', data: EMPTY });
+  map.addLayer({ id: 'route-sec', type: 'line', source: 'routeSec', layout: { 'line-join': 'round', 'line-cap': 'round' },
+    paint: { 'line-color': ['get', 'color'], 'line-width': 6 } }, 'route-line');
+  map.moveLayer('route-line', 'route-sec');   // thin blue line on top keeps the route readable through the colours
+  map.setPaintProperty('route-line', 'line-width', 2.5);
+  map.setPaintProperty('route-halo', 'line-width', 9);
+
+  map.addSource('pins', { type: 'geojson', data: EMPTY });
+  map.addLayer({ id: 'pin-dot', type: 'circle', source: 'pins', paint: { 'circle-radius': 7, 'circle-color': '#e11d48', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 } });
+  map.addLayer({ id: 'pin-label', type: 'symbol', source: 'pins', minzoom: 11,
+    layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': 12, 'text-anchor': 'left', 'text-offset': [0.9, 0] },
+    paint: { 'text-color': '#9f1239', 'text-halo-color': '#fff', 'text-halo-width': 1.6 } });
+  savePins();
+
+  map.addSource('land', { type: 'raster', tileSize: 256, maxzoom: 16, tiles: [LAND_SVC + '/tile/{z}/{y}/{x}'],
+    attribution: 'Land: <a href="https://www.blm.gov/services/geospatial">BLM SMA</a>' });
+  map.addLayer({ id: 'land', type: 'raster', source: 'land', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.45 } }, 'al-water');
+  $('#landToggle').checked = landOn;
+  $('#landToggle').addEventListener('change', e => { landOn = e.target.checked; applyLand(); });
+  applyLand();
+
+  map.addSource('snotel', { type: 'geojson', data: EMPTY, attribution: 'Snow: <a href="https://www.nrcs.usda.gov/wps/portal/wcc/home/">NRCS SNOTEL</a>' });
+  map.addLayer({ id: 'snotel-dot', type: 'circle', source: 'snotel', layout: { visibility: 'none' },
+    paint: { 'circle-radius': 6, 'circle-color': '#0ea5e9', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
+  map.addLayer({ id: 'snotel-label', type: 'symbol', source: 'snotel', layout: { visibility: 'none', 'text-field': '', 'text-font': ['Noto Sans Medium'],
+    'text-size': 11.5, 'text-anchor': 'top', 'text-offset': [0, 0.7] }, paint: { 'text-color': '#075985', 'text-halo-color': '#fff', 'text-halo-width': 1.6 } });
+  $('#snotelToggle').checked = snotelOn;
+  $('#snotelToggle').addEventListener('change', e => { snotelOn = e.target.checked; applySnotel(); });
+  applySnotel();
+  ['pin-dot', 'snotel-dot'].forEach(id => {
+    map.on('mouseenter', id, () => { if (!drawMode) map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
+  });
+
+  $('#locBtn').addEventListener('click', () => {
+    const next = { off: 'follow', show: 'follow', follow: 'heading', heading: 'off' }[loc.mode];
+    if (next === 'heading') startCompass();
+    setLocMode(next);
+  });
+  // moving the map yourself stops following, but keeps the blue dot
+  map.on('dragstart', () => { if (loc.mode === 'follow' || loc.mode === 'heading') setLocMode('show'); });
+  map.on('zoom', sizeAcc);
+
+  $('#crossBtn').addEventListener('click', () => setCross(!crossOn));
+  $('#readout').addEventListener('click', () => { const c = map.getCenter(); copyText(fmtLL(c)); });
+  map.on('move', updateReadout);
+
+  $('#drawFab').addEventListener('click', () => { if (popup) popup.remove(); setDraw(!drawMode); });
+  const sn = $('#snapToggle');
+  sn.checked = snapOn;
+  sn.addEventListener('change', () => { snapOn = sn.checked; LS.set('snap', snapOn); });
+  loadSharedRoute();
 }
 
 map.on('load', () => {
@@ -2190,6 +2898,8 @@ map.on('load', () => {
   $('#wbsBtn').addEventListener('click', () => setWbs(!$('#wbs').classList.contains('open')));
   $('#wbsClose').addEventListener('click', () => setWbs(false));
   try { if (localStorage.getItem('bcmap.wbs') === '1') setWbs(true); } catch (e) {}
+  applyBase();
+  initNav();
   apply3d(false);
   renderLegend();
   renderSaved();

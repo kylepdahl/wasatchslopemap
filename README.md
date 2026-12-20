@@ -38,6 +38,16 @@ python3 serve.py
 
 Then open http://localhost:8765. `serve.py` tells the browser not to cache, so a normal refresh always shows your latest edits.
 
+## Navigating
+
+- **Map tools** (top right): Layers, My location, Crosshair, Draw route, Save offline.
+- **My location:** tap once to show and follow you, again to turn the map with your heading (compass), again to stop. Dragging the map stops following but keeps the blue dot.
+- **Crosshair:** shows coordinates, elevation, slope, aspect and today's danger at the centre of the screen. Tap the readout to copy the coordinates.
+- **Long-press** the map (right-click on a computer): save a pin, start or extend a route, get the National Weather Service forecast there, or copy coordinates. Pins are listed in the panel and can be shared.
+- **Routes:** distance, gain, loss, high point, steepest terrain, distance on 30°+ slopes, and a skin-time estimate (Munter: 4 units an hour, where a unit is 1 km or 100 m of climbing). Sections on 30°+ slopes are coloured on the map by today's danger rating there, or magenta outside forecast zones. **Snap to trails** routes each new leg along mapped trails with [BRouter](https://brouter.de). **Share** makes a link that opens the route. **Follow route** shows distance and climb left, the next danger section, and warns when you're off the line.
+- **Save offline:** downloads the area on screen (Alpine map, elevation data for the shading, USGS topo if selected, our lidar tiles) so it works without signal.
+- **Layers:** Hybrid (satellite with trails, contours and labels), Public land (BLM surface management), SNOTEL (NRCS snow depth, water and recent change at Utah stations).
+
 ## Speed
 
 - **Slope, aspect and danger tiles** are made on background threads (Web Workers), so panning stays smooth while they're made.
