@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css">
 <style>
   :root {
-    --bg: #f4f6f8;
+    --bg: #f3f5f7;
     --panel: #ffffff;
     --text: #17202a;
     --muted: #5d6b7a;
@@ -23,32 +23,16 @@
     --chip: #eef2f6;
     --chip-on: #17202a;
     --chip-on-text: #ffffff;
-    --accent: #1d4ed8;
+    --accent: #1a6ff0;
     --profile-fill: #c9d6e3;
     --profile-line: #17202a;
     --danger: #b42318;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #0e1318;
-      --panel: #151c23;
-      --text: #e6edf3;
-      --muted: #93a1b0;
-      --border: #26313c;
-      --chip: #1f2a35;
-      --chip-on: #e6edf3;
-      --chip-on-text: #0e1318;
-      --accent: #6b9bff;
-      --profile-fill: #34465a;
-      --profile-line: #e6edf3;
-      --danger: #ff7a6b;
-    }
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body {
     background: var(--bg); color: var(--text);
-    font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased;
   }
   #app { display: flex; height: 100vh; height: 100dvh; }
   #map { flex: 1; min-width: 0; position: relative; }
@@ -182,16 +166,6 @@
   #wbs .wh button { background: none; border: 0; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; padding: 0 4px; }
   #wbs iframe { flex: 1; width: 100%; border: 0; background: #fff; }
 
-  /* floating map tools */
-  #tools { position: absolute; right: 10px; top: 10px; z-index: 3; display: flex; flex-direction: column; gap: 8px; }
-  .tool { width: 40px; height: 40px; border-radius: 10px; border: 0; background: #fff; color: #17202a; cursor: pointer;
-          box-shadow: 0 1px 4px rgba(0,0,0,.3); display: grid; place-items: center; padding: 0; }
-  .tool svg { width: 21px; height: 21px; }
-  .tool:hover { background: #f1f3f5; }
-  .tool.on { background: #1d4ed8; color: #fff; }
-  .tool.half { color: #1d4ed8; }
-  .tool.busy { opacity: .6; }
-  #locBtn.heading svg { transform: rotate(0deg); }
   .sheet { position: absolute; z-index: 4; right: 60px; top: 10px; width: 340px; max-height: calc(100% - 20px);
            background: var(--panel); color: var(--text); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.3);
            display: flex; flex-direction: column; overflow: hidden; }
@@ -241,12 +215,90 @@
   #pins .empty { color: var(--muted); font-size: 12px; }
   #saved .sh { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 0 4px; }
 
+
+  /* ---------- map chrome: white floating cards, like a modern trail map ---------- */
+  .viewbtn { display: none; }
+  .maplibregl-ctrl-scale { border-color: #59626b; color: #2f363d; background: rgba(255,255,255,.75); font-size: 10.5px; }
+  #topbar { position: absolute; left: 12px; top: 12px; z-index: 4; width: min(380px, calc(100% - 200px)); }
+  #topbar .searchwrap { display: flex; align-items: center; background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(16,24,40,.16); padding: 0 12px; height: 46px; }
+  #topbar .sicon { width: 20px; height: 20px; color: #8b95a1; flex: none; }
+  #topbar input { border: 0; background: none; font-size: 15px; padding: 0 10px; height: 100%; outline: none; color: #17202a; }
+  #topbar .sugg { top: calc(100% + 6px); border: 0; box-shadow: 0 10px 30px rgba(16,24,40,.2); border-radius: 12px; }
+  .tool { width: 44px; height: 44px; border-radius: 12px; border: 0; background: #fff; color: #2a323b; cursor: pointer;
+          box-shadow: 0 2px 8px rgba(16,24,40,.16); display: grid; place-items: center; padding: 0; transition: background .12s, color .12s; }
+  .tool svg { width: 22px; height: 22px; }
+  .tool.txt { font: 700 13.5px/1 -apple-system, system-ui, sans-serif; letter-spacing: .01em; }
+  .tool:hover { background: #f2f4f7; }
+  .tool.on { background: #1a6ff0; color: #fff; }
+  .tool.half { color: #1a6ff0; }
+  .tool.busy { opacity: .6; }
+  #tools { position: absolute; right: 12px; top: 12px; z-index: 3; display: flex; align-items: center; gap: 2px;
+           background: #fff; border-radius: 14px; box-shadow: 0 2px 10px rgba(16,24,40,.16); padding: 3px 4px 3px 10px; }
+  #tools .tool { box-shadow: none; width: 40px; height: 40px; border-radius: 10px; }
+  .tg-lbl { font-size: 11px; font-weight: 700; color: #6b7682; margin-right: 4px; letter-spacing: .02em; }
+  #rightcol { position: absolute; right: 12px; bottom: 36px; z-index: 3; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .toolstack { display: flex; flex-direction: column; background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(16,24,40,.16); overflow: hidden; }
+  .toolstack .tool { box-shadow: none; border-radius: 0; }
+  .toolstack .tool + .tool { border-top: 1px solid #e8ebef; }
+  #compassBtn { border-radius: 50%; }
+  #needle { transition: transform .15s; }
+  .maplibregl-ctrl-bottom-right { right: 64px; }
+
+  /* layers sheet */
+  .sheet { top: 68px; max-height: calc(100% - 84px); border-radius: 16px; box-shadow: 0 16px 40px rgba(16,24,40,.25); }
+  .sh-hd { padding: 14px 14px 8px 18px; font-size: 16px; }
+  .lh { font-size: 13px; font-weight: 700; margin: 14px 0 8px; color: #17202a; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .cards.small { grid-template-columns: repeat(4, 1fr); }
+  .cards button { position: relative; border: 2px solid transparent; padding: 0; border-radius: 11px; overflow: hidden; cursor: pointer;
+                  background: #eef1f4; box-shadow: 0 1px 3px rgba(16,24,40,.12); font: inherit; aspect-ratio: 1.45; }
+  .cards.small button { aspect-ratio: 1.05; }
+  .cards img, .cards i { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cards span { position: absolute; left: 5px; bottom: 5px; background: rgba(20,24,30,.78); color: #fff; font-size: 11.5px; font-weight: 600;
+                padding: 2px 8px; border-radius: 999px; }
+  .cards button.on { border-color: #1a6ff0; box-shadow: 0 0 0 2px rgba(26,111,240,.25); }
+  .cards button.on span { background: #1a6ff0; }
+  .row.op { margin-top: 10px; }
+  .lyrs { display: flex; flex-direction: column; gap: 6px; }
+  .lyr { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: #fff;
+         border: 1px solid #e8ebef; cursor: pointer; }
+  .lyr:hover { background: #f8fafb; }
+  .lyr > i { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-style: normal; font-size: 16px; color: #3a4350; flex: none; font-weight: 700; }
+  .lyr .lt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .lyr .lt b { font-size: 13.5px; font-weight: 600; }
+  .lyr .lt small { color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+  .lyr .lt small:empty { display: none; }
+  input.switch, #panel input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 40px; height: 24px; border-radius: 12px; background: #cfd5dc;
+    position: relative; flex: none; cursor: pointer; transition: background .15s; margin: 0; }
+  input.switch::after, #panel input[type=checkbox]::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: left .15s; }
+  input.switch:checked, #panel input[type=checkbox]:checked { background: #34a853; }
+  input.switch:checked::after, #panel input[type=checkbox]:checked::after { left: 18px; }
+
+  /* side panel: cleaner cards */
+  #panel { background: var(--bg); border-left: 0; box-shadow: -1px 0 0 #e3e7eb; }
+  #panel section { background: #fff; margin: 0 10px 10px; border: 0; border-radius: 14px; box-shadow: 0 1px 3px rgba(16,24,40,.08); padding: 14px; }
+  #panel section h2 { font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--text); font-weight: 700; margin-bottom: 10px; }
+  .ph { padding: 14px 16px 12px; }
+  #panel footer { border-top: 0; }
+  .btn { border-radius: 10px; padding: 7px 12px; }
+  #readout, #navbar, #drawbar { background: rgba(255,255,255,.97); color: #17202a; box-shadow: 0 2px 10px rgba(16,24,40,.18); border-radius: 12px; }
+  #readout { top: 68px; }
+  #navbar.off { background: #b42318; color: #fff; }
+  #drawbar button { background: #eef1f4; }
+
   @media (max-width: 760px) {
     #app { flex-direction: column; }
     #panel { width: 100%; max-height: 62vh; border-left: 0; border-top: 1px solid var(--border);
              padding-bottom: env(safe-area-inset-bottom); transition: max-height .2s ease; }
     /* collapsed: just the title bar and the search box */
-    #panel.collapsed { max-height: calc(112px + env(safe-area-inset-bottom)); overflow: hidden; }
+    #panel.collapsed { max-height: calc(54px + env(safe-area-inset-bottom)); overflow: hidden; }
+    #topbar { top: max(10px, env(safe-area-inset-top)); left: 10px; width: calc(100% - 20px); }
+    #tools { top: auto; bottom: 14px; left: 10px; right: auto; }
+    #rightcol { right: 10px; bottom: 14px; gap: 8px; }
+    #readout { top: calc(max(10px, env(safe-area-inset-top)) + 54px); }
+    .maplibregl-ctrl-bottom-left { bottom: 62px; }
+    .cards { grid-template-columns: repeat(3, 1fr); }
     .ph { padding: 8px 12px 4px; cursor: pointer; }
     #collapse { display: inline-block; min-width: 44px; min-height: 36px; }
     #wbs { border-left: 0; border-top: 1px solid var(--border); max-height: 45vh; }
@@ -254,24 +306,38 @@
     input, select, textarea { font-size: 16px !important; }   /* stops iOS zooming in on focus */
     .viewbtn { top: max(10px, env(safe-area-inset-top)); }
     .maplibregl-ctrl-top-left { padding-top: env(safe-area-inset-top); }
-    #tools { top: max(10px, env(safe-area-inset-top)); }
-    .tool { width: 44px; height: 44px; }
     /* sheets become bottom sheets over the map */
     .sheet { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 75%; border-radius: 14px 14px 0 0; }
     #readout { top: max(10px, env(safe-area-inset-top)); max-width: calc(100% - 130px); font-size: 12px; }
-    #navbar, #drawbar { bottom: 12px; }
+    #navbar, #drawbar { bottom: 70px; }
   }
 </style>
 </head>
 <body>
 <div id="app">
-  <div id="map"><button id="viewBtn" class="viewbtn" title="Toggle 3D terrain">3D</button><button id="wbsBtn" class="viewbtn wbsbtn" title="Show the Wasatch Backcountry Skiing map side by side">WBS map</button>
-    <div id="tools">
-      <button id="layersBtn" class="tool" title="Map layers" aria-label="Map layers"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
-      <button id="locBtn" class="tool" title="Show my location. Tap again to follow, again to turn the map with you." aria-label="My location"><svg viewBox="0 0 24 24"><path d="M12 2 4.5 20.3l.7.7L12 18l6.8 3 .7-.7Z" fill="currentColor"/></svg></button>
-      <button id="crossBtn" class="tool" title="Crosshair: elevation, slope and danger at the centre" aria-label="Crosshair readout"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="currentColor" stroke-width="2"/></svg></button>
+  <div id="map">
+    <div id="topbar">
+      <form id="searchForm" class="searchwrap">
+        <svg class="sicon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="searchInput" type="search" placeholder="Ski zone, pass, peak or town…" autocomplete="off"
+               role="combobox" aria-autocomplete="list" aria-controls="sugg" aria-expanded="false">
+        
+        <div id="sugg" class="sugg" role="listbox" hidden></div>
+      </form>
+    </div>
+    <div id="tools" class="toolgroup" aria-label="Tools">
+      <span class="tg-lbl">Tools</span>
       <button id="drawFab" class="tool" title="Draw a route" aria-label="Draw a route"><svg viewBox="0 0 24 24"><circle cx="5" cy="19" r="2.5" fill="currentColor"/><circle cx="19" cy="5" r="2.5" fill="currentColor"/><path d="M6.5 17.5c3-3 1-6 5-7s4.5-2 6-4" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/></svg></button>
+      <button id="crossBtn" class="tool" title="Crosshair: elevation, slope and danger at the centre" aria-label="Crosshair readout"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="currentColor" stroke-width="2"/></svg></button>
       <button id="offBtn" class="tool" title="Save this area for offline use" aria-label="Save area offline"><svg viewBox="0 0 24 24"><path d="M12 3v11m-5-5 5 5 5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="wbsBtn" class="tool txt" title="Show the Wasatch Backcountry Skiing map side by side">WBS</button>
+    </div>
+    <div id="rightcol">
+      <button id="compassBtn" class="tool" title="Reset north and tilt" aria-label="Reset north"><svg viewBox="0 0 24 24" id="needle"><path d="M12 2 8 12h8Z" fill="#e5484d"/><path d="M12 22 8 12h8Z" fill="#9aa4ae"/></svg></button>
+      <div class="toolstack"><button id="zoomIn" class="tool" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button id="zoomOut" class="tool" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+      <button id="layersBtn" class="tool" title="Map layers" aria-label="Map layers"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <button id="viewBtn" class="tool txt" title="Toggle 3D terrain">3D</button>
+      <button id="locBtn" class="tool" title="Show my location. Tap again to follow, again to turn the map with you." aria-label="My location"><svg viewBox="0 0 24 24"><path d="M12 2 4.5 20.3l.7.7L12 18l6.8 3 .7-.7Z" fill="currentColor"/></svg></button>
     </div>
     <div id="cross" hidden></div>
     <div id="readout" hidden title="Tap to copy the coordinates"></div>
@@ -303,92 +369,29 @@
       <button id="collapse" class="btn" aria-label="Toggle panel">▾</button>
     </div>
 
-    <section>
-      <form id="searchForm" class="row searchwrap">
-        <input id="searchInput" type="search" placeholder="Ski zone, pass, peak or town…" autocomplete="off"
-               role="combobox" aria-autocomplete="list" aria-controls="sugg" aria-expanded="false">
-        <button class="btn" type="submit">Go</button>
-        <div id="sugg" class="sugg" role="listbox" hidden></div>
-      </form>
-    </section>
 
     <section id="mapSection">
-      <h2>Base map</h2>
-      <div class="row">
-        <label class="lbl">Base</label>
-        <div class="seg" id="baseSeg">
-          <button data-v="alpine" title="Our own map: clean vector roads, trails and labels over hillshade and contours">Alpine</button>
-          <button data-v="topo">Topo</button>
-          <button data-v="usgs">USGS</button>
-          <button data-v="sat">Satellite</button>
-          <button data-v="hybrid" title="Satellite with trails, roads, contours and labels on top">Hybrid</button>
-        </div>
-      </div>
-      <div class="row">
-        <label class="lbl">Terrain</label>
-        <div class="seg" id="terrSeg">
-          <button data-v="off">Off</button>
-          <button data-v="slope">Slope</button>
-          <button data-v="aspect">Aspect</button>
-          <button data-v="danger">Danger</button>
-        </div>
-      </div>
-      <div class="row">
-        <label class="lbl">Opacity</label>
-        <input id="opacity" type="range" min="0.15" max="1" step="0.05">
-      </div>
-      <div class="row">
-        <label class="lbl">Hillshade</label>
-        <input id="hillshade" type="checkbox">
-      </div>
-      <div class="row">
-        <label class="lbl">Lidar 1 m</label>
-        <input id="lidar" type="checkbox">
-        <span class="muted" id="lidarNote">sharp relief for couloirs &amp; cliffs (zoom in)</span>
-      </div>
-      <div class="row">
-        <label class="lbl">Trailheads</label>
-        <input id="osmToggle" type="checkbox">
-        <span id="osmStatus" class="muted"></span>
-      </div>
-      <div class="row">
-        <label class="lbl">Approaches</label>
-        <input id="apprToggle" type="checkbox">
-        <span class="muted"><span style="display:inline-block;width:14px;height:3px;background:#ea580c;vertical-align:middle;border-radius:2px"></span> Timp approaches <span style="display:inline-block;width:14px;height:0;border-top:3px dashed #0e7490;vertical-align:middle;margin-left:6px"></span> Ski tours</span>
-      </div>
-      <div class="row">
-        <label class="lbl">Peaks</label>
-        <input id="peakToggle" type="checkbox">
-        <span class="muted">▲ names &amp; elevations (Wasatch)</span>
-      </div>
-      <div class="row">
-        <label class="lbl">Ski areas</label>
-        <input id="skiToggle" type="checkbox">
-        <span class="muted"><span style="display:inline-block;width:14px;height:0;border-top:2px dashed #1d4ed8;vertical-align:middle"></span> resort boundaries &amp; lifts (Utah)</span>
-      </div>
-      <div class="row">
-        <label class="lbl">Tours '76</label>
-        <input id="wt76Toggle" type="checkbox">
-        <span class="muted" title="Routes reconstructed from Wasatch Tours (Kelner &amp; Hanscom, 1976). Approximate.">Wasatch Tours guide: <span style="display:inline-block;width:12px;height:3px;background:#dc2626;vertical-align:middle;border-radius:2px"></span> up <span style="display:inline-block;width:12px;height:3px;background:#2563eb;vertical-align:middle;border-radius:2px;margin-left:4px"></span> down <span style="display:inline-block;width:12px;height:3px;background:#a21caf;vertical-align:middle;border-radius:2px;margin-left:4px"></span> tour</span>
-      </div>
-      <div class="row">
-        <label class="lbl">Public land</label>
-        <input id="landToggle" type="checkbox">
-        <span class="muted">who manages it (BLM data); uncoloured = private or unknown</span>
-      </div>
-      <div id="landLegend" class="legend" hidden></div>
-      <div class="row">
-        <label class="lbl">SNOTEL</label>
-        <input id="snotelToggle" type="checkbox">
-        <span class="muted" id="snotelNote">snow depth &amp; water at NRCS stations (Utah)</span>
-      </div>
-      <div class="row">
-        <label class="lbl">3D relief</label>
-        <input id="exag" type="range" min="1" max="2" step="0.1">
-        <span id="exagVal" class="muted" style="width:28px"></span>
-      </div>
+      <h3 class="lh">Basemap</h3>
+      <div class="cards" id="baseSeg"><button data-v="alpine"><img src="img/base-alpine.jpg" alt="" loading="lazy"><span>Alpine</span></button><button data-v="topo"><img src="img/base-topo.jpg" alt="" loading="lazy"><span>Topo</span></button><button data-v="usgs"><img src="img/base-usgs.jpg" alt="" loading="lazy"><span>USGS</span></button><button data-v="sat"><img src="img/base-sat.jpg" alt="" loading="lazy"><span>Satellite</span></button><button data-v="hybrid"><img src="img/base-hybrid.jpg" alt="" loading="lazy"><span>Hybrid</span></button></div>
+      <h3 class="lh">Terrain shading</h3>
+      <div class="cards small" id="terrSeg"><button data-v="off"><i style="background:repeating-linear-gradient(45deg,#eef1f4 0 6px,#e2e7ec 6px 12px)"></i><span>None</span></button><button data-v="slope"><i style="background:linear-gradient(135deg,#fff 0 25%,#7fcf7f 25% 42%,#1f7a3c 42% 56%,#ffd23f 56% 68%,#ff8c1a 68% 80%,#e0262b 80% 90%,#8b2bd0 90%)"></i><span>Slope</span></button><button data-v="aspect"><i style="background:conic-gradient(#e0262b,#ff8c1a,#ffd23f,#59c159,#2bb3c0,#2f6fe0,#7b3fd0,#d23fa8,#e0262b)"></i><span>Aspect</span></button><button data-v="danger"><i style="background:linear-gradient(90deg,#50b848 0 25%,#fff200 25% 50%,#f7941e 50% 75%,#ed1c24 75%)"></i><span>Danger</span></button></div>
+      <div class="row op"><label class="lbl">Opacity</label><input id="opacity" type="range" min="0.15" max="1" step="0.05"></div>
       <div id="legend" class="legend"></div>
       <p id="legendNote" class="note"></p>
+      <h3 class="lh">Layers</h3>
+      <div class="lyrs">
+      <label class="lyr"><i style="background:#f6e7c9">☼</i><span class="lt"><b>Hillshade</b><small>Extra relief shading</small></span><input id="hillshade" type="checkbox" class="switch"></label>
+      <label class="lyr"><i style="background:#e6dcf7">◭</i><span class="lt"><b>Lidar 1 m</b><small id="lidarNote">Sharp relief for couloirs &amp; cliffs (zoom in)</small></span><input id="lidar" type="checkbox" class="switch"></label>
+      <label class="lyr"><i style="background:#dbe8f7">P</i><span class="lt"><b>Trailheads</b><small id="osmStatus"></small></span><input id="osmToggle" type="checkbox" class="switch"></label>
+      <label class="lyr"><i style="background:#fde3cf">↗</i><span class="lt"><b>Approaches &amp; ski tours</b><small><span style="display:inline-block;width:14px;height:3px;background:#ea580c;vertical-align:middle;border-radius:2px"></span> Timp approaches <span style="display:inline-block;width:14px;height:0;border-top:3px dashed #0e7490;vertical-align:middle;margin-left:6px"></span> Ski tours</small></span><input id="apprToggle" type="checkbox" class="switch"></label>
+      <label class="lyr"><i style="background:#efe7dc">▲</i><span class="lt"><b>Peaks</b><small>Names &amp; elevations (Wasatch)</small></span><input id="peakToggle" type="checkbox" class="switch"></label>
+      <label class="lyr"><i style="background:#dbe4fb">⛷</i><span class="lt"><b>Ski areas</b><small><span style="display:inline-block;width:14px;height:0;border-top:2px dashed #1d4ed8;vertical-align:middle"></span> resort boundaries &amp; lifts (Utah)</small></span><input id="skiToggle" type="checkbox" class="switch"></label>
+      <label class="lyr"><i style="background:#fbdada">📖</i><span class="lt"><b>Wasatch Tours '76</b><small>Wasatch Tours guide: <span style="display:inline-block;width:12px;height:3px;background:#dc2626;vertical-align:middle;border-radius:2px"></span> up <span style="display:inline-block;width:12px;height:3px;background:#2563eb;vertical-align:middle;border-radius:2px;margin-left:4px"></span> down <span style="display:inline-block;width:12px;height:3px;background:#a21caf;vertical-align:middle;border-radius:2px;margin-left:4px"></span> tour</small></span><input id="wt76Toggle" type="checkbox" class="switch"></label>
+      <label class="lyr"><i style="background:#d9f0d6">⬚</i><span class="lt"><b>Public land</b><small>Who manages it (BLM). Clear = private or unknown</small></span><input id="landToggle" type="checkbox" class="switch"></label>
+      <div id="landLegend" class="legend" hidden></div>
+      <label class="lyr"><i style="background:#d5effa">❄</i><span class="lt"><b>SNOTEL snow</b><small id="snotelNote">Snow depth &amp; water at NRCS stations</small></span><input id="snotelToggle" type="checkbox" class="switch"></label>
+      </div>
+      <div class="row op"><label class="lbl">3D relief</label><input id="exag" type="range" min="1" max="2" step="0.1"><span id="exagVal" class="muted" style="width:28px"></span></div>
       <p class="note">3D: right-drag or Ctrl-drag to tilt and rotate. Two-finger drag on touch screens.</p>
     </section>
 
@@ -830,16 +833,16 @@ function alpineLayers(on) {
   const L = (o) => ({ ...o, layout: { ...v, ...(o.layout || {}) } });
   const S = 'alpine', T = 'transportation';
   return [
-    L({ id: 'al-bg', type: 'background', paint: { 'background-color': '#f3f1ec' } }),
+    L({ id: 'al-bg', type: 'background', paint: { 'background-color': '#eee7d4' } }),
     L({ id: 'al-landuse', type: 'fill', source: S, 'source-layer': 'landuse',
         filter: ['in', ['get', 'class'], ['literal', ['residential', 'suburb', 'neighbourhood', 'commercial', 'industrial', 'retail']]],
-        paint: { 'fill-color': '#e7e3dc', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0.4, 13, 0.8] } }),
+        paint: { 'fill-color': '#e6e0d3', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0.4, 13, 0.8] } }),
     L({ id: 'al-wood', type: 'fill', source: S, 'source-layer': 'landcover', filter: ['==', ['get', 'class'], 'wood'],
-        paint: { 'fill-color': '#bcd4b0', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.5, 12, 0.9] } }),
+        paint: { 'fill-color': '#b7d494', 'fill-antialias': true, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.6, 12, 0.88] } }),
     L({ id: 'al-scrub', type: 'fill', source: S, 'source-layer': 'landcover', filter: ['in', ['get', 'class'], ['literal', ['grass', 'farmland']]],
-        paint: { 'fill-color': '#e4e9d6', 'fill-opacity': 0.6 } }),
+        paint: { 'fill-color': '#e2e5bf', 'fill-opacity': 0.55 } }),
     L({ id: 'al-rock', type: 'fill', source: S, 'source-layer': 'landcover', filter: ['in', ['get', 'class'], ['literal', ['rock', 'sand']]],
-        paint: { 'fill-color': '#e6e2dc', 'fill-opacity': 0.7 } }),
+        paint: { 'fill-color': '#e3dac7', 'fill-opacity': 0.75 } }),
     L({ id: 'al-ice', type: 'fill', source: S, 'source-layer': 'landcover', filter: ['==', ['get', 'class'], 'ice'],
         paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.9 } }),
     // wilderness areas get a green edge band (no bikes, drones or motors); national forest a faint line
@@ -849,15 +852,19 @@ function alpineLayers(on) {
         paint: { 'line-color': ['match', ['get', 'class'], 'wilderness_preserve', '#4c7f3f', '#7d9a70'], 'line-width': 1,
                  'line-opacity': ['match', ['get', 'class'], 'wilderness_preserve', 0.75, 0.4], 'line-dasharray': [4, 2] } }),
     // our own relief: two soft hillshades (broad light + crisp detail) from the elevation tiles
+    L({ id: 'al-hill2', type: 'hillshade', source: 'demHs', layout: { visibility: vis(on && !state.lidar) },
+        paint: { 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 6, 0.2, 12, 0.16, 15, 0.18],
+                 'hillshade-shadow-color': '#8a7256', 'hillshade-highlight-color': 'rgba(255,250,235,0)', 'hillshade-accent-color': '#8a7256',
+                 'hillshade-illumination-direction': 255 } }),
     L({ id: 'al-hill', type: 'hillshade', source: 'demHs', layout: { visibility: vis(on && !state.lidar) },
-        paint: { 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 6, 0.55, 12, 0.5, 15, 0.55],
-                 'hillshade-shadow-color': '#4a5566', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#5b6472',
+        paint: { 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 6, 0.4, 12, 0.3, 15, 0.32],
+                 'hillshade-shadow-color': '#665d5a', 'hillshade-highlight-color': 'rgba(255,253,244,0.9)', 'hillshade-accent-color': '#7a6f66',
                  'hillshade-illumination-direction': 315 } }),
-    L({ id: 'al-water', type: 'fill', source: S, 'source-layer': 'water', paint: { 'fill-color': '#a9c9e3' } }),
+    L({ id: 'al-water', type: 'fill', source: S, 'source-layer': 'water', paint: { 'fill-color': '#a3cbea', 'fill-outline-color': '#7fb0da' } }),
     L({ id: 'al-river', type: 'line', source: S, 'source-layer': 'waterway', minzoom: 9,
-        paint: { 'line-color': '#8fb6d8', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 15, ['match', ['get', 'class'], 'river', 3, 1.4]] } }),
+        paint: { 'line-color': '#6fa7d8', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 15, ['match', ['get', 'class'], 'river', 3, 1.4]] } }),
     L({ id: 'al-contour', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 9,
-        paint: { 'line-color': '#8a6a4a', 'line-opacity': ['match', ['get', 'level'], 1, 0.55, 0.28],
+        paint: { 'line-color': '#9c7a55', 'line-opacity': ['match', ['get', 'level'], 1, 0.62, 0.3],
                  'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['match', ['get', 'level'], 1, 0.7, 0.35], 15, ['match', ['get', 'level'], 1, 1.3, 0.7]] } }),
     // cliffs: a dark line with ticks on the downhill side (OSM draws cliffs with the drop on the right)
     L({ id: 'al-cliff', type: 'line', source: S, 'source-layer': 'mountain_peak', minzoom: 12, filter: ['==', ['get', 'class'], 'cliff'],
@@ -877,7 +884,7 @@ function alpineLayers(on) {
     L({ id: 'al-road-case', type: 'line', source: S, 'source-layer': T, minzoom: 9,
         filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]],
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#b3aa9c', 'line-width': roadW([1.6, 1.2, 0.5], [16, 13, 9]) } }),
+        paint: { 'line-color': '#a99f90', 'line-width': roadW([1.6, 1.2, 0.5], [16, 13, 9]) } }),
     L({ id: 'al-road', type: 'line', source: S, 'source-layer': T, minzoom: 5,
         filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]],
         layout: { 'line-join': 'round', 'line-cap': 'round' },
@@ -887,7 +894,7 @@ function alpineLayers(on) {
         paint: { 'line-color': '#9a8fa8', 'line-width': 1, 'line-dasharray': [3, 2, 1, 2] } }),
     L({ id: 'al-contour-label', type: 'symbol', source: 'contours', 'source-layer': 'contours', minzoom: 12, filter: ['>', ['get', 'level'], 0],
         layout: { 'symbol-placement': 'line', 'text-field': contourText(), 'text-font': FONT, 'text-size': 9.5, 'text-max-angle': 25 },
-        paint: { 'text-color': '#7a5c3e', 'text-halo-color': 'rgba(243,241,236,0.9)', 'text-halo-width': 1.2 } }),
+        paint: { 'text-color': '#8a6743', 'text-halo-color': 'rgba(238,231,212,0.9)', 'text-halo-width': 1.2 } }),
     L({ id: 'al-park-label', type: 'symbol', source: S, 'source-layer': 'park', minzoom: 10, filter: ['==', ['get', 'class'], 'wilderness_preserve'],
         layout: { 'symbol-placement': 'line', 'symbol-spacing': 400, 'text-field': ['upcase', NAME], 'text-font': FONT_M, 'text-size': 10,
                   'text-letter-spacing': 0.12, 'text-offset': [0, 1] },
@@ -1072,7 +1079,7 @@ const map = new maplibregl.Map({
         paint: { 'raster-opacity': state.opacity, 'raster-fade-duration': 150, 'raster-resampling': 'nearest' } },
       { id: 'zones', type: 'line', source: 'zones', layout: { visibility: vis(state.terr === 'danger') },
         paint: { 'line-color': ['get', 'color'], 'line-width': 2.5, 'line-dasharray': [3, 2], 'line-opacity': 0.9 } },
-      { id: 'ski-fill', type: 'fill', source: 'skiareas', paint: { 'fill-color': '#2563eb', 'fill-opacity': 0.08 } },
+      { id: 'ski-fill', type: 'fill', source: 'skiareas', paint: { 'fill-color': '#2563eb', 'fill-opacity': 0.04 } },
       { id: 'ski-outline', type: 'line', source: 'skiareas',
         paint: { 'line-color': '#1d4ed8', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1, 14, 2.5], 'line-dasharray': [3, 2], 'line-opacity': 0.85 } },
       { id: 'osm-routes-halo', type: 'line', source: 'osm', filter: ['==', ['geometry-type'], 'LineString'],
@@ -1143,7 +1150,11 @@ const map = new maplibregl.Map({
   },
 });
 window.bcmap = map;   // handy for debugging in the browser console
-map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-left');
+$('#zoomIn').addEventListener('click', () => map.zoomIn());
+$('#zoomOut').addEventListener('click', () => map.zoomOut());
+$('#compassBtn').addEventListener('click', () => map.easeTo({ bearing: 0, pitch: 0 }));
+const turnNeedle = () => { $('#needle').style.transform = `rotateX(${map.getPitch()}deg) rotate(${-map.getBearing()}deg)`; };
+map.on('rotate', turnNeedle); map.on('pitch', turnNeedle);
 const scaleCtl = new maplibregl.ScaleControl({ unit: units, maxWidth: 120 });
 map.addControl(scaleCtl, 'bottom-left');
 
@@ -1177,7 +1188,7 @@ function applyBase() {
   // on photos, light contours read better than brown ones
   map.setPaintProperty('al-contour', 'line-color', state.base === 'hybrid' ? '#fff7e8' : '#8a6a4a');
   map.setPaintProperty('al-contour-label', 'text-color', state.base === 'hybrid' ? '#3b2a1a' : '#7a5c3e');
-  if (state.base === 'alpine' && state.lidar) map.setLayoutProperty('al-hill', 'visibility', 'none');
+  if (state.base === 'alpine' && state.lidar) ['al-hill', 'al-hill2'].forEach(id => map.setLayoutProperty(id, 'visibility', 'none'));
   LS.set('base', state.base);
 }
 function applyTerrain() {
@@ -2242,11 +2253,12 @@ function setPanel(collapsed) {
 }
 $('#collapse').addEventListener('click', e => { e.stopPropagation(); setPanel(!$('#panel').classList.contains('collapsed')); });
 $('.ph').addEventListener('click', () => { if (isPhone()) setPanel(!$('#panel').classList.contains('collapsed')); });
+// the credits box starts open and covers the map; start it closed
+map.once('load', () => document.querySelectorAll('.maplibregl-ctrl-attrib.maplibregl-compact-show')
+    .forEach(el => { el.classList.remove('maplibregl-compact-show'); el.removeAttribute('open'); }));
 if (isPhone()) {
   setPanel(true);   // phones start with the map big and the panel tucked away
-  // the credits box starts open on small screens and covers the map; start it closed
-  map.once('load', () => document.querySelectorAll('.maplibregl-ctrl-attrib.maplibregl-compact-show')
-    .forEach(el => { el.classList.remove('maplibregl-compact-show'); el.removeAttribute('open'); }));
+
 }
 
 /* ==================== navigation tools ==================== */
@@ -2819,7 +2831,7 @@ map.on('load', () => {
     map.setLayoutProperty('lidar', 'visibility', vis(state.lidar));
     syncLidarSlope();
     // the 10 m hillshade under it only blurs the lidar detail
-    if (state.base === 'alpine') map.setLayoutProperty('al-hill', 'visibility', vis(!state.lidar));
+    if (state.base === 'alpine') ['al-hill', 'al-hill2'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(!state.lidar)));
     lidarNote();
   });
   map.on('zoomend', lidarNote);
