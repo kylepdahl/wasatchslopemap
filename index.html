@@ -1020,6 +1020,7 @@ const map = new maplibregl.Map({
   // phones are often 3x: drawing 9 pixels per point is slow and looks no sharper than 4
   pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
   fadeDuration: 150,
+  maxTileCacheZoomLevels: 8,
   attributionControl: { compact: true },
   style: {
     version: 8,
@@ -1037,7 +1038,7 @@ const map = new maplibregl.Map({
       alpine: { type: 'vector', url: 'https://tiles.openfreemap.org/planet',
         attribution: '<a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a>' },
       contours: { type: 'vector', tiles: [contourUrl()], maxzoom: 15 },
-      dem: { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 15, tiles: [DEM_TPL],
+      dem: { type: 'raster-dem', encoding: 'terrarium', tileSize: 512, maxzoom: 14, tiles: [DEM_TPL],
         attribution: 'Elevation: <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>' },
       // USGS 3DEP lidar elevation (about 1 m where flown, which covers the Wasatch), rendered as a
       // multidirectional hillshade by USGS's own server. Public domain, no key. 512 px per 256 px tile = sharp on phones.
@@ -1047,7 +1048,7 @@ const map = new maplibregl.Map({
       // the same lidar, turned into slope angle by USGS and coloured in our SLOPE_BANDS
       lidarSlope: { type: 'raster', tileSize: 256, minzoom: 12, maxzoom: 18, tiles: ['lidar://slope/{z}/{x}/{y}'],
         attribution: 'Lidar: <a href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a>' },
-      demHs: { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 15, tiles: [DEM_TPL] },
+      demHs: { type: 'raster-dem', encoding: 'terrarium', tileSize: 512, maxzoom: 14, tiles: [DEM_TPL] },
       overlay: { type: 'raster', tileSize: 256, maxzoom: 15, tiles: [overlayUrl()] },
       zones: { type: 'geojson', data: EMPTY },
       osm: { type: 'geojson', data: EMPTY, attribution: 'Trailheads &amp; ski routes &copy; OpenStreetMap contributors' },
