@@ -852,11 +852,11 @@ function alpineLayers(on) {
         paint: { 'line-color': ['match', ['get', 'class'], 'wilderness_preserve', '#4c7f3f', '#7d9a70'], 'line-width': 1,
                  'line-opacity': ['match', ['get', 'class'], 'wilderness_preserve', 0.75, 0.4], 'line-dasharray': [4, 2] } }),
     // our own relief: two soft hillshades (broad light + crisp detail) from the elevation tiles
-    L({ id: 'al-hill2', type: 'hillshade', source: 'demHs', layout: { visibility: vis(on && !state.lidar) },
+    L({ id: 'al-hill2', type: 'hillshade', source: 'demHs', maxzoom: state.lidar ? 12 : 24, layout: { visibility: vis(on) },
         paint: { 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 6, 0.2, 12, 0.16, 15, 0.18],
                  'hillshade-shadow-color': '#8a7256', 'hillshade-highlight-color': 'rgba(255,250,235,0)', 'hillshade-accent-color': '#8a7256',
                  'hillshade-illumination-direction': 255 } }),
-    L({ id: 'al-hill', type: 'hillshade', source: 'demHs', layout: { visibility: vis(on && !state.lidar) },
+    L({ id: 'al-hill', type: 'hillshade', source: 'demHs', maxzoom: state.lidar ? 12 : 24, layout: { visibility: vis(on) },
         paint: { 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 6, 0.4, 12, 0.3, 15, 0.32],
                  'hillshade-shadow-color': '#665d5a', 'hillshade-highlight-color': 'rgba(255,253,244,0.9)', 'hillshade-accent-color': '#7a6f66',
                  'hillshade-illumination-direction': 315 } }),
@@ -1189,7 +1189,6 @@ function applyBase() {
   // on photos, light contours read better than brown ones
   map.setPaintProperty('al-contour', 'line-color', state.base === 'hybrid' ? '#fff7e8' : '#8a6a4a');
   map.setPaintProperty('al-contour-label', 'text-color', state.base === 'hybrid' ? '#3b2a1a' : '#7a5c3e');
-  if (state.base === 'alpine' && state.lidar) ['al-hill', 'al-hill2'].forEach(id => map.setLayoutProperty(id, 'visibility', 'none'));
   LS.set('base', state.base);
 }
 function applyTerrain() {
@@ -2617,7 +2616,7 @@ function updateNav() {
 $('#followBtn').addEventListener('click', () => setNav(!navOn));
 
 /* ---------- save an area for offline use ---------- */
-const OFF_CACHE = 'tiles-v1';   // the service worker's tile store (sw.js)
+const OFF_CACHE = 'tiles-offline';   // the service worker's tile store (sw.js)
 let offPlan = null, offStop = false;
 const tileRange = (b, z) => {
   const n = 2 ** z, x = lng => Math.floor((lng + 180) / 360 * n);
@@ -2832,7 +2831,7 @@ map.on('load', () => {
     map.setLayoutProperty('lidar', 'visibility', vis(state.lidar));
     syncLidarSlope();
     // the 10 m hillshade under it only blurs the lidar detail
-    if (state.base === 'alpine') ['al-hill', 'al-hill2'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(!state.lidar)));
+    ['al-hill', 'al-hill2'].forEach(id => map.setLayerZoomRange(id, 0, state.lidar ? 12 : 24));
     lidarNote();
   });
   map.on('zoomend', lidarNote);

@@ -2,12 +2,14 @@
    - The page and our data files: network first (so a push shows up right away), but if the
      network is slow (over 3 s) or gone, the last saved copy is used instead.
    - Libraries and fonts (fixed versions): saved once, then served from the phone.
-   - Map tiles: served from the phone if seen before, otherwise downloaded and saved.
-     The tile store is trimmed so it never grows past TILE_MAX entries.
+   - Map tiles: straight from the network (the browser's own cache handles repeats). Only when the
+     network fails do we look in the areas saved with Save offline. Routing every tile through
+     our cache made panning and zooming slow, so we no longer do that.
    Bump VERSION when this file's rules change. */
-const VERSION = 'v1';
-const APP = 'app-' + VERSION, LIBS = 'libs-' + VERSION, TILES = 'tiles-' + VERSION;
-const TILE_MAX = 6000;
+const VERSION = 'v2';
+const APP = 'app-' + VERSION, LIBS = 'libs-' + VERSION;
+// areas saved with the Save offline button (index.html writes here); kept across versions
+const TILES = 'tiles-offline';
 
 const TILE_HOSTS = [
   'tile.opentopomap.org', 'basemap.nationalmap.gov', 'server.arcgisonline.com', 'tiles.openfreemap.org',
@@ -22,7 +24,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    const keep = [APP, LIBS, TILES];
+    const keep = [APP, LIBS, TILES];   // drops app-v1, libs-v1 and the old auto tile cache tiles-v1
     for (const k of await caches.keys()) if (!keep.includes(k)) await caches.delete(k);
     await self.clients.claim();
   })());
@@ -38,20 +40,26 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   // tile JSON for the vector map changes when OpenFreeMap publishes new data: keep it fresh
   if (url.hostname === 'tiles.openfreemap.org' && !url.pathname.endsWith('.pbf')) return e.respondWith(networkFirst(req, LIBS));
-  if (isTile(url)) return e.respondWith(cacheFirst(req, TILES, true));
-  if (LIB_HOSTS.includes(url.hostname)) return e.respondWith(cacheFirst(req, LIBS, false));
+  if (isTile(url)) {
+    if (navigator.onLine) return;            // online: the browser fetches it directly, fastest
+    return e.respondWith(offlineTile(req));
+  }
+  if (LIB_HOSTS.includes(url.hostname)) return e.respondWith(cacheFirst(req, LIBS));
   if (url.origin === self.location.origin) return e.respondWith(networkFirst(req, APP));
   // everything else (avalanche forecast, OpenStreetMap search, WBS) goes straight to the network
 });
 
-async function cacheFirst(req, name, trim) {
+async function offlineTile(req) {
+  const hit = await (await caches.open(TILES)).match(req, { ignoreVary: true });
+  return hit || fetch(req);
+}
+
+async function cacheFirst(req, name) {
   const cache = await caches.open(name);
   const hit = await cache.match(req);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok || res.type === 'opaque') {
-    cache.put(req, res.clone()).then(() => trim && maybeTrim(cache));
-  }
+  if (res.ok) cache.put(req, res.clone());
   return res;
 }
 
@@ -72,12 +80,4 @@ async function networkFirst(req, name) {
     if (hit) return hit;
     throw err;
   }
-}
-
-let puts = 0;
-async function maybeTrim(cache) {
-  if (++puts % 200) return;   // checking the size is slow, so only now and then
-  const keys = await cache.keys();
-  // oldest entries come first, so delete from the front
-  for (let i = 0; i < keys.length - TILE_MAX; i++) await cache.delete(keys[i]);
 }
