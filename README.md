@@ -25,6 +25,7 @@ A personal backcountry ski map, packaged as a single page (`index.html`) with no
   - Colours: red = approach, blue = run, purple = tour or out-and-back, dotted gray = reference only (Stairs Gulch, which the book advises against).
   - Click a line for the book's notes, distance and gain. Tour names are searchable, and choosing one turns the layer on.
   - The lines were reconstructed from the book's text and placed on terrain data. They're approximate (typically within 100–300 m), not GPS tracks, and 1976 access, roads and lifts have changed.
+- **OSM ski lines (test layer, off by default):** 8 uphill and 8 downhill OpenStreetMap lines not already in `data/skitours.geojson`, in `data/osm_ski_test.geojson`. Runs inside or beside ski areas are left out. Separate from Tours '76.
 - **Live OSM trailheads and ski-tour routes:** loaded from the Overpass API.
 - **"WBS map" button:** shows the [Wasatch Backcountry Skiing](https://wbskiing.com) map live in a side panel. That map is © Steve Achelis, and none of its data is copied into this repo.
 

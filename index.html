@@ -387,6 +387,7 @@
       <label class="lyr"><i style="background:#efe7dc">▲</i><span class="lt"><b>Peaks</b><small>Names &amp; elevations (Wasatch)</small></span><input id="peakToggle" type="checkbox" class="switch"></label>
       <label class="lyr"><i style="background:#dbe4fb">⛷</i><span class="lt"><b>Ski areas</b><small><span style="display:inline-block;width:14px;height:0;border-top:2px dashed #1d4ed8;vertical-align:middle"></span> resort boundaries &amp; lifts (Utah)</small></span><input id="skiToggle" type="checkbox" class="switch"></label>
       <label class="lyr"><i style="background:#fbdada">📖</i><span class="lt"><b>Wasatch Tours '76</b><small>Wasatch Tours guide: <span style="display:inline-block;width:12px;height:3px;background:#dc2626;vertical-align:middle;border-radius:2px"></span> up <span style="display:inline-block;width:12px;height:3px;background:#2563eb;vertical-align:middle;border-radius:2px;margin-left:4px"></span> down <span style="display:inline-block;width:12px;height:3px;background:#a21caf;vertical-align:middle;border-radius:2px;margin-left:4px"></span> tour</small></span><input id="wt76Toggle" type="checkbox" class="switch"></label>
+      <label class="lyr"><i style="background:#e4e4e7">🧪</i><span class="lt"><b>OSM ski lines (test)</b><small>OpenStreetMap: <span style="display:inline-block;width:12px;height:3px;background:#047857;vertical-align:middle;border-radius:2px"></span> up <span style="display:inline-block;width:12px;height:3px;background:#be185d;vertical-align:middle;border-radius:2px;margin-left:4px"></span> down</small></span><input id="osmSkiToggle" type="checkbox" class="switch"></label>
       <label class="lyr"><i style="background:#d9f0d6">⬚</i><span class="lt"><b>Public land</b><small>Who manages it (BLM). Clear = private or unknown</small></span><input id="landToggle" type="checkbox" class="switch"></label>
       <div id="landLegend" class="legend" hidden></div>
       <label class="lyr"><i style="background:#d5effa">❄</i><span class="lt"><b>SNOTEL snow</b><small id="snotelNote">Snow depth &amp; water at NRCS stations</small></span><input id="snotelToggle" type="checkbox" class="switch"></label>
@@ -1089,6 +1090,7 @@ const map = new maplibregl.Map({
       liftends: { type: 'geojson', data: EMPTY },
       appr: { type: 'geojson', data: EMPTY, attribution: 'Approaches &copy; OpenStreetMap contributors (ODbL)' },
       wt76: { type: 'geojson', data: EMPTY, attribution: 'Tours \'76: after <i>Wasatch Tours</i> (Kelner &amp; Hanscom, 1976), approximate' },
+      osmski: { type: 'geojson', data: EMPTY, attribution: 'Ski lines &copy; OpenStreetMap contributors (ODbL)' },
       route: { type: 'geojson', data: EMPTY },
     },
     layers: [
@@ -1144,6 +1146,11 @@ const map = new maplibregl.Map({
         layout: { visibility: 'none', 'text-field': ['get', 'tour'], 'text-font': ['Noto Sans Medium'], 'text-size': 11,
                   'symbol-placement': 'line-center', 'text-offset': [0, -0.8] },
         paint: { 'text-color': '#374151', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 } },
+      { id: 'osmski-halo', type: 'line', source: 'osmski', layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 14, 6], 'line-opacity': 0.75 } },
+      { id: 'osmski-line', type: 'line', source: 'osmski', layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': ['match', ['get', 'kind'], 'up', '#047857', '#be185d'],
+                 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.5, 14, 3.2], 'line-opacity': 0.9 } },
       { id: 'lift-halo', type: 'line', source: 'lifts', minzoom: 10,
         paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 15, 5], 'line-opacity': 0.85 } },
       { id: 'lift-line', type: 'line', source: 'lifts', minzoom: 10,
@@ -1571,6 +1578,13 @@ function applyWt76() {
   LS.set('wt76', wt76On);
   const t = $('#wt76Toggle'); if (t) t.checked = wt76On;
 }
+/* ---------- TEST: extra OpenStreetMap ski lines (data/osm_ski_test.geojson), off by default, separate from Tours '76 ---------- */
+let osmSkiOn = LS.get('osmski', false);
+const osmSkiData = getJson('data/osm_ski_test.geojson');
+function applyOsmSki() {
+  ['osmski-halo', 'osmski-line'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(osmSkiOn)));
+  LS.set('osmski', osmSkiOn);
+}
 function applyPeaks() {
   ['peak-icon', 'peak-label'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(peaksOn)));
   ['ski-fill', 'ski-outline', 'ski-label', 'lift-halo', 'lift-line', 'lift-end', 'lift-label'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(skiOn)));
@@ -1836,7 +1850,7 @@ map.on('click', async e => {
   if (popup) popup.remove();
   let head = '';
   const layers = ['pin-dot', ...(snotelOn ? ['snotel-dot'] : []), ...(skiOn ? ['lift-line'] : []), ...(apprOn ? ['appr-th', 'ski-line', 'appr-line'] : []), ...(osmOn ? ['osm-th', 'osm-routes'] : []),
-    ...(wt76On ? ['wt76-line', 'wt76-ref'] : [])];
+    ...(wt76On ? ['wt76-line', 'wt76-ref'] : []), ...(osmSkiOn ? ['osmski-line'] : [])];
   if (layers.length) {
     const p = e.point, hit = map.queryRenderedFeatures([[p.x - 6, p.y - 6], [p.x + 6, p.y + 6]], { layers })[0];
     if (hit && hit.layer.id === 'pin-dot') {
@@ -1850,6 +1864,11 @@ map.on('click', async e => {
         + (pr.note ? `<br><small>Book: ${esc(pr.note)}</small>` : '')
         + '<br><small>Reconstructed from <i>Wasatch Tours</i> (1976). Approximate line, not a GPS track; access and lifts have changed.</small>'
         + '</div><hr style="border:0;border-top:1px solid #ddd;margin:6px 0">';
+    } else if (hit && hit.layer.id === 'osmski-line') {
+      const pr = hit.properties;
+      head = `<div class="tpop"><b>${esc(pr.name || 'Unnamed')}</b><br><small>${pr.kind === 'up' ? 'Uphill / ski tour' : 'Downhill'}${pr.difficulty ? ' · ' + (SKI_DIFF[pr.difficulty] || pr.difficulty) : ''} · ${fmtDist(+pr.length_m)} · OpenStreetMap (test layer)</small>`
+        + (pr.note ? `<br>${esc(pr.note)}` : '')
+        + '<br><small>Volunteer-mapped line. Not checked for avalanche terrain.</small></div><hr style="border:0;border-top:1px solid #ddd;margin:6px 0">';
     } else if (hit) {
       const pr = hit.properties, curated = hit.layer.id.startsWith('appr') || hit.layer.id === 'ski-line';
       const sub = hit.layer.id === 'lift-line' ? `${pr.type}${pr.seats ? ` · ${pr.seats} seats` : ''} · ${fmtDist(+pr.length_m)}`
@@ -2889,6 +2908,11 @@ map.on('load', () => {
   wt.addEventListener('change', () => { wt76On = wt.checked; applyWt76(); });
   applyWt76();
   wt76Data.then(fc => fc && map.getSource('wt76').setData(fc));
+  const ok = $('#osmSkiToggle');
+  ok.checked = osmSkiOn;
+  ok.addEventListener('change', () => { osmSkiOn = ok.checked; applyOsmSki(); });
+  applyOsmSki();
+  osmSkiData.then(fc => fc && map.getSource('osmski').setData(fc));
   getJson('data/lifts.geojson').then(fc => {
     if (!fc) return;
     map.getSource('lifts').setData(fc);
