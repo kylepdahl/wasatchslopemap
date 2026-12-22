@@ -249,13 +249,15 @@
   .sh-hd { padding: 14px 14px 8px 18px; font-size: 16px; }
   .lh { font-size: 13px; font-weight: 700; margin: 14px 0 8px; color: #17202a; }
   .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .cards.small { grid-template-columns: repeat(4, 1fr); }
+  .cards.small { grid-template-columns: repeat(5, 1fr); }
   .cards button { position: relative; border: 2px solid transparent; padding: 0; border-radius: 11px; overflow: hidden; cursor: pointer;
                   background: #eef1f4; box-shadow: 0 1px 3px rgba(16,24,40,.12); font: inherit; aspect-ratio: 1.45; }
   .cards.small button { aspect-ratio: 1.05; }
+  .cards.small { gap: 6px; }
   .cards img, .cards i { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   .cards span { position: absolute; left: 5px; bottom: 5px; background: rgba(20,24,30,.78); color: #fff; font-size: 11.5px; font-weight: 600;
                 padding: 2px 8px; border-radius: 999px; }
+  .cards.small span { left: 3px; bottom: 4px; font-size: 10.5px; padding: 2px 5px; }
   .cards button.on { border-color: #1a6ff0; box-shadow: 0 0 0 2px rgba(26,111,240,.25); }
   .cards button.on span { background: #1a6ff0; }
   .row.op { margin-top: 10px; }
@@ -374,7 +376,7 @@
       <h3 class="lh">Basemap</h3>
       <div class="cards" id="baseSeg"><button data-v="alpine"><img src="img/base-alpine.jpg" alt="" loading="lazy"><span>Alpine</span></button><button data-v="topo"><img src="img/base-topo.jpg" alt="" loading="lazy"><span>Topo</span></button><button data-v="usgs"><img src="img/base-usgs.jpg" alt="" loading="lazy"><span>USGS</span></button><button data-v="sat"><img src="img/base-sat.jpg" alt="" loading="lazy"><span>Satellite</span></button><button data-v="hybrid"><img src="img/base-hybrid.jpg" alt="" loading="lazy"><span>Hybrid</span></button></div>
       <h3 class="lh">Terrain shading</h3>
-      <div class="cards small" id="terrSeg"><button data-v="off"><i style="background:repeating-linear-gradient(45deg,#eef1f4 0 6px,#e2e7ec 6px 12px)"></i><span>None</span></button><button data-v="slope"><i style="background:linear-gradient(135deg,#fff 0 25%,#7fcf7f 25% 42%,#1f7a3c 42% 56%,#ffd23f 56% 68%,#ff8c1a 68% 80%,#e0262b 80% 90%,#8b2bd0 90%)"></i><span>Slope</span></button><button data-v="aspect"><i style="background:conic-gradient(#e0262b,#ff8c1a,#ffd23f,#59c159,#2bb3c0,#2f6fe0,#7b3fd0,#d23fa8,#e0262b)"></i><span>Aspect</span></button><button data-v="danger"><i style="background:linear-gradient(90deg,#50b848 0 25%,#fff200 25% 50%,#f7941e 50% 75%,#ed1c24 75%)"></i><span>Danger</span></button></div>
+      <div class="cards small" id="terrSeg"><button data-v="off"><i style="background:repeating-linear-gradient(45deg,#eef1f4 0 6px,#e2e7ec 6px 12px)"></i><span>None</span></button><button data-v="slope"><i style="background:linear-gradient(135deg,#fff 0 25%,#7fcf7f 25% 42%,#1f7a3c 42% 56%,#ffd23f 56% 68%,#ff8c1a 68% 80%,#e0262b 80% 90%,#8b2bd0 90%)"></i><span>Slope</span></button><button data-v="aspect"><i style="background:conic-gradient(#e0262b,#ff8c1a,#ffd23f,#59c159,#2bb3c0,#2f6fe0,#7b3fd0,#d23fa8,#e0262b)"></i><span>Aspect</span></button><button data-v="danger"><i style="background:linear-gradient(90deg,#50b848 0 25%,#fff200 25% 50%,#f7941e 50% 75%,#ed1c24 75%)"></i><span>Danger</span></button><button data-v="depth"><i style="background:linear-gradient(135deg,#e3f1fb 0 18%,#b3d8f2 18% 36%,#74b3e3 36% 54%,#3a83c9 54% 70%,#2a529f 70% 85%,#4b2a86 85%)"></i><span>Snow</span></button></div>
       <div class="row op"><label class="lbl">Opacity</label><input id="opacity" type="range" min="0.15" max="1" step="0.05"></div>
       <div id="legend" class="legend"></div>
       <p id="legendNote" class="note"></p>
@@ -598,6 +600,68 @@ function zoneAt(lat, lng) {
   }
   return null;
 }
+/* ---------- snow depth (modelled) ----------
+   data/snowdepth.json: depth in cm on a grid of place x elevation x aspect, from our simulated snowpack. */
+const DEPTH_BANDS = [   // feet
+  { min: 0, rgb: [227, 241, 251] }, { min: 1, rgb: [179, 216, 242] }, { min: 2, rgb: [116, 179, 227] },
+  { min: 3, rgb: [58, 131, 201] }, { min: 4, rgb: [42, 82, 159] }, { min: 5, rgb: [75, 42, 134] },
+];
+const DEPTH_MIN_ELE = 1700;   // the model's lowest level is 1800 m, so valleys below it are left blank
+const DEPTH_MAX_AGE_H = 7 * 24;
+let depth = null, depthTried = false;
+const depthAgeH = () => depth ? (Date.now() - new Date(depth.built)) / 36e5 : Infinity;
+const depthUsable = () => depthAgeH() < DEPTH_MAX_AGE_H;
+// Depth in cm, blended between grid points, elevations and aspects; null outside the model.
+// The model's slopes are 35 degrees, so on gentler ground aspect counts for less, and on the flat not at all.
+function depthAt(dp, lat, lng, ele, slope, aspect) {
+  const b = dp.bounds;
+  if (ele < DEPTH_MIN_ELE || lng < b[0] || lng > b[2] || lat < b[1] || lat > b[3]) return null;
+  const fx = (lng - b[0]) / (b[2] - b[0]) * (dp.nx - 1), fy = (lat - b[1]) / (b[3] - b[1]) * (dp.ny - 1);
+  const x = Math.min(dp.nx - 2, Math.floor(fx)), y = Math.min(dp.ny - 2, Math.floor(fy));
+  const E = dp.elevs, n = E.length, h = Math.min(E[n - 1], Math.max(E[0], ele));
+  let k = 0; while (k < n - 2 && h > E[k + 1]) k++;
+  const fk = (h - E[k]) / (E[k + 1] - E[k]), fa = aspect / 45, q = Math.floor(fa) % 8, ta = fa - Math.floor(fa);
+  const tilt = Math.min(1, slope / 35);
+  let v = 0;
+  for (let i = 0; i < 8; i++) {
+    const dx = i & 1, dy = i >> 1 & 1, dk = i >> 2;
+    const w = (dx ? fx - x : 1 - fx + x) * (dy ? fy - y : 1 - fy + y) * (dk ? fk : 1 - fk);
+    if (!w) continue;
+    const o = (((y + dy) * dp.nx + x + dx) * n + k + dk) * 8;
+    let mean = 0; for (let a = 0; a < 8; a++) mean += dp.hs[o + a] / 8;
+    v += w * (mean + tilt * (dp.hs[o + q] * (1 - ta) + dp.hs[o + (q + 1) % 8] * ta - mean));
+  }
+  return v;
+}
+function depthBand(cm) {
+  for (let i = DEPTH_BANDS.length - 1; i > 0; i--) if (cm / 30.48 >= DEPTH_BANDS[i].min) return i;
+  return 0;
+}
+function paintDepth(d, e, z, tx, ty, dp) {
+  for (let r = 0; r < 256; r++) {
+    const lat = tileRowLat(z, ty + (r + 0.5) / 256), px = EARTH_C * Math.cos(lat * D2R) / (256 * 2 ** z);
+    for (let c = 0; c < 256; c++) {
+      const g = gradient(e, r, c, px), lng = (tx + (c + 0.5) / 256) / 2 ** z * 360 - 180;
+      const v = depthAt(dp, lat, lng, e[r * 256 + c], slopeOf(g), aspectOf(g));
+      if (v == null) continue;
+      const col = DEPTH_BANDS[depthBand(v)].rgb, i = (r * 256 + c) * 4;
+      d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
+    }
+  }
+}
+async function loadDepth() {
+  for (let k = 0; k < 3 && !depth; k++) {
+    try {
+      if (k) await new Promise(res => setTimeout(res, 1500 * k));
+      const r = await fetch('data/snowdepth.json');
+      if (!r.ok) throw new Error('snow depth ' + r.status);
+      depth = await r.json();
+    } catch (err) { console.warn('Snow depth unavailable', err); }
+  }
+  depthTried = true;
+  if (state.terr === 'depth') { refreshOverlay(); renderLegend(); }
+}
+
 // Rasterize zone polygons into a tile-sized mask (value = zone index + 1)
 function zoneMask(z, tx, ty) {
   const n = 2 ** z, scale = 256 * n;
@@ -710,6 +774,8 @@ const TILE_WORKER_SRC = [
   `const DEM_TPL = ${JSON.stringify(DEM_TPL)};`,
   `const aspectIdx = ${aspectIdx}; const slopeOf = ${slopeOf}; const aspectOf = ${aspectOf}; const tileRowLat = ${tileRowLat};`,
   slopeBand.toString(), roseCell.toString(), gradient.toString(), paintPixels.toString(),
+  `const DEPTH_BANDS = ${JSON.stringify(DEPTH_BANDS)}, DEPTH_MIN_ELE = ${DEPTH_MIN_ELE};`,
+  depthAt.toString(), depthBand.toString(), paintDepth.toString(),
   `const dems = new Map();
   async function dem(z, x, y) {
     const key = z + '/' + x + '/' + y;
@@ -733,7 +799,8 @@ const TILE_WORKER_SRC = [
       const n = 2 ** m.z, e = await dem(m.z, ((m.x % n) + n) % n, m.y);
       const cv = new OffscreenCanvas(256, 256), cx = cv.getContext('2d');
       const img = cx.createImageData(256, 256);
-      paintPixels(img.data, e, m.z, m.x, m.y, m.mode, m.mask, m.zr);
+      if (m.dp) paintDepth(img.data, e, m.z, m.x, m.y, m.dp);
+      else paintPixels(img.data, e, m.z, m.x, m.y, m.mode, m.mask, m.zr);
       cx.putImageData(img, 0, 0);
       const buf = await (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer();
       postMessage({ id: m.id, buf }, [buf]);
@@ -769,13 +836,19 @@ maplibregl.addProtocol('bcterrain', async params => {
     if (!mask) return { data: await EMPTY_PNG };
     zr = zones.map(zoneRose);
   }
-  if (tilePool) return { data: await tilePool({ z, x, y, mode, mask, zr }) };
+  let dp = null;
+  if (mode === 'depth') {
+    if (!depthUsable()) return { data: await EMPTY_PNG };
+    dp = { bounds: depth.bounds, nx: depth.nx, ny: depth.ny, elevs: depth.elevs, hs: depth.hs };
+  }
+  if (tilePool) return { data: await tilePool({ z, x, y, mode, mask, zr, dp }) };
   // fallback for browsers without OffscreenCanvas: same work on the main thread
   const e = await loadDem(z, x, y);
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const ctx = c.getContext('2d'), img = ctx.createImageData(256, 256);
-  paintPixels(img.data, e, z, x, y, mode, mask, zr);
+  if (dp) paintDepth(img.data, e, z, x, y, dp);
+  else paintPixels(img.data, e, z, x, y, mode, mask, zr);
   ctx.putImageData(img, 0, 0);
   const blob = await new Promise(res => c.toBlob(res, 'image/png'));
   return { data: await blob.arrayBuffer() };
@@ -1256,6 +1329,13 @@ function renderLegend() {
   } else if (state.terr === 'aspect') {
     lg.innerHTML = ASPECTS.map((a, i) => `<div><span class="sw" style="background:${rgb(ASPECT_RGB[i])}"></span>${a}</div>`).join('');
     note.textContent = 'Direction the slope faces. Only slopes 15° and steeper are shaded.';
+  } else if (state.terr === 'depth') {
+    const ft = units === 'imperial', n = DEPTH_BANDS.length;
+    const at = i => ft ? DEPTH_BANDS[i].min : Math.round(DEPTH_BANDS[i].min * 30.48);
+    lg.innerHTML = DEPTH_BANDS.map((b, i) => `<div><span class="sw" style="background:${rgb(b.rgb)}"></span>${i === n - 1 ? at(i) + '+' : `${at(i)}–${at(i + 1)}`} ${ft ? 'ft' : 'cm'}</div>`).join('');
+    note.textContent = !depth ? (depthTried ? 'Snow depth could not be loaded.' : 'Loading snow depth…')
+      : !depthUsable() ? `Hidden: this estimate is ${Math.round(depthAgeH() / 24)} days old and needs refreshing.`
+      : `Estimated, not measured: our snowpack model from ${depth.stations} SNOTEL stations, as of ${new Date(depth.built).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric' })}. When checked against stations it was off by about ${ft ? Math.round(depth.error_cm / 2.54) + ' in' : Math.round(depth.error_cm) + ' cm'} on average. Wind drifts, scoured ridges and slides are not shown, and there are no stations above about ${ft ? '9,300 ft' : '2,820 m'}.`;
   } else { lg.innerHTML = ''; note.textContent = ''; }
   if (state.terr !== 'off' && map.getZoom() < 8) note.textContent = 'Zoom in to see terrain shading.';
 }
@@ -1749,10 +1829,12 @@ function terrainHtml(t, ll) {
     fc = `<br>${esc(z.name)} danger ${dg ? `<span class="sl" style="background:${rgb(dg.rgb)}"></span><b>${dg.name}</b>` : '<b>No rating</b>'}
       <small>(${ASPECTS[cell.aspect]}, ${RINGS[cell.ring].toLowerCase()})</small>`;
   }
+  const hs = depthUsable() ? depthAt(depth, ll.lat, ll.lng, t.ele, t.slope, t.aspect) : null;
+  const sd = hs == null ? '' : `<br>Snow depth <b>~${units === 'imperial' ? Math.round(hs / 2.54) + ' in' : Math.round(hs) + ' cm'}</b> <small>(estimate)</small>`;
   return `<div class="tpop">
     Elevation <b>${fmtElev(t.ele)}</b><br>
     Slope ${sw}<b>${t.slope.toFixed(0)}°</b><br>
-    Aspect <b>${ASPECTS[aspectIdx(t.aspect)]}</b> <small>(${t.aspect.toFixed(0)}°)</small>${fc}<br>
+    Aspect <b>${ASPECTS[aspectIdx(t.aspect)]}</b> <small>(${t.aspect.toFixed(0)}°)</small>${fc}${sd}<br>
     <small>${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}</small></div>`;
 }
 
@@ -2272,7 +2354,7 @@ $('#saveBtn').addEventListener('click', () => {
 /* ---------- controls ---------- */
 segInit($('#unitSeg'), units, v => {
   units = v; LS.set('units', v);
-  scaleCtl.setUnit(v); renderStats(); drawProfile(); renderSaved(); renderPins(); applySnotel(); updateNav(); updateReadout();
+  scaleCtl.setUnit(v); renderLegend(); renderStats(); drawProfile(); renderSaved(); renderPins(); applySnotel(); updateNav(); updateReadout();
   if (map.getLayer('peak-label')) map.setLayoutProperty('peak-label', 'text-field', peakText());
   const cs = map.getSource('contours');
   if (cs && cs.setTiles) cs.setTiles([contourUrl()]);
@@ -2791,6 +2873,7 @@ function snotelHtml(p) {
 }
 
 /* ---------- wire it all up once the map is ready ---------- */
+loadDepth();
 function initNav() {
   // the map controls now live in a floating sheet opened from the Layers button
   $('#layersBody').appendChild($('#mapSection'));
