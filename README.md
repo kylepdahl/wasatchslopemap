@@ -48,7 +48,7 @@ Then open http://localhost:8765. `serve.py` tells the browser not to cache, so a
 - **Save offline:** downloads the area on screen (Alpine map, elevation data for the shading, USGS topo if selected, our lidar tiles) so it works without signal.
 - **Layers:** Hybrid (satellite with trails, contours and labels), Public land (BLM surface management), SNOTEL (NRCS snow depth, water and recent change at Utah stations).
 
-- **Snow depth (terrain shading):** modelled depth by place, elevation and aspect, from the avalanche-risk project's simulated snowpack. To refresh: rebuild `data/snowpack.json` there, then `python3 tools/build_snowdepth.py`. It hides itself once the estimate is 7 days old.
+- **Snow depth (terrain shading):** modelled depth by place, elevation and aspect, from our simulated snowpack (`tools/build_snowpack.py`). The `Daily snow depth` GitHub job on kylepdahl/wasatchslopemap rebuilds it each morning and saves it to the `snow-data` branch. To run it now: `gh workflow run snow-depth.yml -R kylepdahl/wasatchslopemap`. The layer hides itself once the estimate is 7 days old.
 
 ## Speed
 

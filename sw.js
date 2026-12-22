@@ -6,7 +6,7 @@
      network fails do we look in the areas saved with Save offline. Routing every tile through
      our cache made panning and zooming slow, so we no longer do that.
    Bump VERSION when this file's rules change. */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const APP = 'app-' + VERSION, LIBS = 'libs-' + VERSION;
 // areas saved with the Save offline button (index.html writes here); kept across versions
 const TILES = 'tiles-offline';
@@ -46,6 +46,7 @@ self.addEventListener('fetch', e => {
   }
   if (LIB_HOSTS.includes(url.hostname)) return e.respondWith(cacheFirst(req, LIBS));
   if (url.origin === self.location.origin) return e.respondWith(networkFirst(req, APP));
+  if (url.hostname === 'raw.githubusercontent.com') return e.respondWith(networkFirst(req, APP));   // daily snow depth
   // everything else (avalanche forecast, OpenStreetMap search, WBS) goes straight to the network
 });
 

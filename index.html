@@ -601,7 +601,9 @@ function zoneAt(lat, lng) {
   return null;
 }
 /* ---------- snow depth (modelled) ----------
-   data/snowdepth.json: depth in cm on a grid of place x elevation x aspect, from our simulated snowpack. */
+   Depth in cm on a grid of place x elevation x aspect, from our simulated snowpack. A GitHub job rebuilds it every
+   morning (.github/workflows/snow-depth.yml); data/snowdepth.json is a fallback copy. */
+const DEPTH_URLS = ['https://raw.githubusercontent.com/kylepdahl/wasatchslopemap/snow-data/snowdepth.json', 'data/snowdepth.json'];
 const DEPTH_BANDS = [   // feet
   { min: 0, rgb: [227, 241, 251] }, { min: 1, rgb: [179, 216, 242] }, { min: 2, rgb: [116, 179, 227] },
   { min: 3, rgb: [58, 131, 201] }, { min: 4, rgb: [42, 82, 159] }, { min: 5, rgb: [75, 42, 134] },
@@ -653,9 +655,14 @@ async function loadDepth() {
   for (let k = 0; k < 3 && !depth; k++) {
     try {
       if (k) await new Promise(res => setTimeout(res, 1500 * k));
-      const r = await fetch('data/snowdepth.json');
-      if (!r.ok) throw new Error('snow depth ' + r.status);
-      depth = await r.json();
+      const got = await Promise.allSettled(DEPTH_URLS.map(async u => {
+        const r = await fetch(u, { signal: AbortSignal.timeout(10000) });
+        if (!r.ok) throw new Error('snow depth ' + r.status);
+        return r.json();
+      }));
+      const ok = got.filter(g => g.status === 'fulfilled').map(g => g.value).sort((a, b) => new Date(b.built) - new Date(a.built));
+      if (!ok.length) throw got[0].reason;
+      depth = ok[0];   // whichever is newer
     } catch (err) { console.warn('Snow depth unavailable', err); }
   }
   depthTried = true;

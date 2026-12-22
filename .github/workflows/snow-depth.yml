@@ -1,0 +1,41 @@
+name: Daily snow depth
+# Rebuilds the simulated snowpack every morning and publishes only the depths to the snow-data branch,
+# which the map reads. That branch is one commit, replaced each day, so main never changes.
+on:
+  schedule:
+    - cron: '20 14 * * *'   # 7:20 am Mountain (8:20 in summer)
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: snow-depth
+jobs:
+  build:
+    if: github.repository == 'kylepdahl/wasatchslopemap'   # only the repo that hosts the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: America/Denver    # the model matches forecast hours to local time
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools
+            data
+      - name: Build
+        run: |
+          for try in 1 2 3; do
+            python3 tools/build_snowpack.py && ok=1 && break
+            echo "Attempt $try failed"; sleep $((try * 60))
+          done
+          [ -n "$ok" ]
+          python3 tools/build_snowdepth.py
+      - name: Publish
+        run: |
+          mkdir out && cp data/snowdepth.json out/ && cd out
+          git init -q -b snow-data
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add snowdepth.json && git commit -q -m "Snow depth $(date +%F)"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" snow-data
+        env:
+          GH_TOKEN: ${{ github.token }}
