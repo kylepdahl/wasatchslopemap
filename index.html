@@ -995,6 +995,9 @@ async function pumpSharp() {
   } catch { sharp.delete(key); }
   sharpBusy--; pumpSharp();
 }
+// flat ground inside our area has no tile of its own: draw the same grey its neighbours use for level ground
+const FLAT_RELIEF = new Promise(res => { const c = document.createElement('canvas'); c.width = c.height = 8;
+  const x = c.getContext('2d'); x.fillStyle = 'rgb(208,208,208)'; x.fillRect(0, 0, 8, 8); c.toBlob(b => b.arrayBuffer().then(res), 'image/png'); });
 maplibregl.addProtocol('lidar', async (params, ac) => {
   const [, kind, zs, xs, ys] = params.url.match(/^lidar:\/\/(\w+)\/(\d+)\/(\d+)\/(\d+)/);
   const K = LIDAR_KIND[kind], z = +zs, x = +xs, y = +ys, signal = ac && ac.signal;
@@ -1007,6 +1010,7 @@ maplibregl.addProtocol('lidar', async (params, ac) => {
     if (!lidarBuilt(z, x, y)) wantSharp(z, x, y);
     return maplibregl.config.REGISTERED_PROTOCOLS.bcterrain({ url: `bcterrain://slope/${z}/${x}/${y}` });
   }
+  if (lidarBuilt(z, x, y)) return { data: (await FLAT_RELIEF).slice(0) };
   return { data: await getBuf(K.remote().replace('{bbox-epsg-3857}', bbox3857(z, x, y)), signal) };
 });
 // at zoom 12+ the slope colours come from the lidar when the Lidar box is ticked

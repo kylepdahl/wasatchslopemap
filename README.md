@@ -52,7 +52,7 @@ Then open http://localhost:8765. `serve.py` tells the browser not to cache, so a
 
 - **Slope, aspect and danger tiles** are made on background threads (Web Workers), so panning stays smooth while they're made.
 - **Service worker (`sw.js`):** keeps the app and every map tile you've viewed on your device (up to about 6,000 tiles). Reopening is fast, and places you've looked at still show with poor or no signal. The page and data files always check for a newer version first, but fall back to the saved copy after 3 s.
-- **Our own lidar tiles:** `tiles/lidar/` holds lidar relief and slope tiles from Provo Peak to Ben Lomond, built from USGS's raw 1 m elevation files with `tools/build_lidar_from_dem.py` (the first Central Wasatch batch came from `tools/build_lidar_tiles.py`). Flat ground is left out. Outside them, slope shows the 10 m colours at once and swaps in the sharp ones when USGS answers.
+- **Our own lidar tiles:** `tiles/lidar/` holds lidar relief and slope tiles from Provo Peak to Ben Lomond, built from USGS's raw 1 m elevation files with `tools/build_lidar_from_dem.py` (except a strip across Little Cottonwood around 40.55° N where USGS has no 1 m file; those tiles came from its image service with `tools/build_lidar_tiles.py`). Flat ground is left out. Outside them, slope shows the 10 m colours at once and swaps in the sharp ones when USGS answers.
 - **Phones** start in flat 2D (tilted 3D loads far more tiles) and draw at most 2 pixels per point.
 
 ## On your phone
