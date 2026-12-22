@@ -823,6 +823,9 @@ const NAME = ['coalesce', ['get', 'name:en'], ['get', 'name']];
 const omtPeakText = () => ['format', '▲\n', { 'font-scale': 0.8 }, NAME, {}, '\n', {},
   ['case', ['has', 'ele'], ['concat', ['number-format', units === 'imperial' ? ['get', 'ele_ft'] : ['get', 'ele'], {}], units === 'imperial' ? ' ft' : ' m'], ''],
   { 'font-scale': 0.85 }];
+// trails and tours stay hidden until you're this close, so the zoomed-out map is clean; trailheads show one level sooner
+const TRAIL_ZOOM = 12;
+const trailFade = (to, z = TRAIL_ZOOM) => ['interpolate', ['linear'], ['zoom'], z, 0, z + 0.5, to];
 const FONT = ['Noto Sans Regular'], FONT_M = ['Noto Sans Medium'], FONT_I = ['Noto Sans Italic'];
 const HALO = { 'text-halo-color': 'rgba(255,255,255,0.92)', 'text-halo-width': 1.4, 'text-halo-blur': 0.3 };
 // width by road class: [big, mid, small] at z8 and z16 (zoom interpolate has to be the outer expression)
@@ -878,9 +881,9 @@ function alpineLayers(on) {
         paint: { 'line-color': '#2b2f36', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 15, 1.6], 'line-opacity': 0.75 } }),
     L({ id: 'al-building', type: 'fill', source: S, 'source-layer': 'building', minzoom: 14,
         paint: { 'fill-color': '#d8d2c8', 'fill-outline-color': '#c4bcae' } }),
-    L({ id: 'al-path', type: 'line', source: S, 'source-layer': T, minzoom: 12, filter: ['in', ['get', 'class'], ['literal', ['path', 'track']]],
+    L({ id: 'al-path', type: 'line', source: S, 'source-layer': T, minzoom: TRAIL_ZOOM + 0.5, filter: ['in', ['get', 'class'], ['literal', ['path', 'track']]],
         paint: { 'line-color': ['match', ['get', 'class'], 'track', '#8a6a4a', '#9a3d1c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 16, 2],
-                 'line-dasharray': [3, 1.6], 'line-opacity': 0.85 } }),
+                 'line-dasharray': [3, 1.6], 'line-opacity': trailFade(0.85, TRAIL_ZOOM + 0.5) } }),
     L({ id: 'al-road-case', type: 'line', source: S, 'source-layer': T, minzoom: 9,
         filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]],
         layout: { 'line-join': 'round', 'line-cap': 'round' },
@@ -1117,33 +1120,33 @@ const map = new maplibregl.Map({
       { id: 'ski-fill', type: 'fill', source: 'skiareas', paint: { 'fill-color': '#2563eb', 'fill-opacity': 0.04 } },
       { id: 'ski-outline', type: 'line', source: 'skiareas',
         paint: { 'line-color': '#1d4ed8', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1, 14, 2.5], 'line-dasharray': [3, 2], 'line-opacity': 0.85 } },
-      { id: 'osm-routes-halo', type: 'line', source: 'osm', filter: ['==', ['geometry-type'], 'LineString'],
-        layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.7 } },
-      { id: 'osm-routes', type: 'line', source: 'osm', filter: ['==', ['geometry-type'], 'LineString'],
-        layout: { 'line-join': 'round' }, paint: { 'line-color': '#7c3aed', 'line-width': 3, 'line-dasharray': [2, 1.2] } },
-      { id: 'osm-th', type: 'circle', source: 'osm', filter: ['==', ['geometry-type'], 'Point'],
+      { id: 'osm-routes-halo', type: 'line', minzoom: TRAIL_ZOOM, source: 'osm', filter: ['==', ['geometry-type'], 'LineString'],
+        layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': trailFade(0.7) } },
+      { id: 'osm-routes', type: 'line', minzoom: TRAIL_ZOOM, source: 'osm', filter: ['==', ['geometry-type'], 'LineString'],
+        layout: { 'line-join': 'round' }, paint: { 'line-color': '#7c3aed', 'line-width': 3, 'line-dasharray': [2, 1.2], 'line-opacity': trailFade(1) } },
+      { id: 'osm-th', type: 'circle', minzoom: TRAIL_ZOOM - 1, source: 'osm', filter: ['==', ['geometry-type'], 'Point'],
         paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 4, 14, 7], 'circle-color': '#0f766e',
                  'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } },
-      { id: 'appr-halo', type: 'line', source: 'appr', filter: ['==', ['get', 'kind'], 'approach'],
-        layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.8 } },
-      { id: 'appr-line', type: 'line', source: 'appr', filter: ['==', ['get', 'kind'], 'approach'],
-        layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ea580c', 'line-width': 3.5 } },
-      { id: 'ski-halo', type: 'line', source: 'appr', filter: ['==', ['get', 'kind'], 'skitour'],
-        layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.8 } },
-      { id: 'ski-line', type: 'line', source: 'appr', filter: ['==', ['get', 'kind'], 'skitour'],
-        layout: { 'line-join': 'round' }, paint: { 'line-color': '#0e7490', 'line-width': 3.5, 'line-dasharray': [2, 1.2] } },
-      { id: 'appr-th', type: 'circle', source: 'appr', filter: ['==', ['get', 'kind'], 'trailhead'],
+      { id: 'appr-halo', type: 'line', minzoom: TRAIL_ZOOM, source: 'appr', filter: ['==', ['get', 'kind'], 'approach'],
+        layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': trailFade(0.8) } },
+      { id: 'appr-line', type: 'line', minzoom: TRAIL_ZOOM, source: 'appr', filter: ['==', ['get', 'kind'], 'approach'],
+        layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ea580c', 'line-width': 3.5, 'line-opacity': trailFade(1) } },
+      { id: 'ski-halo', type: 'line', minzoom: TRAIL_ZOOM, source: 'appr', filter: ['==', ['get', 'kind'], 'skitour'],
+        layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': trailFade(0.8) } },
+      { id: 'ski-line', type: 'line', minzoom: TRAIL_ZOOM, source: 'appr', filter: ['==', ['get', 'kind'], 'skitour'],
+        layout: { 'line-join': 'round' }, paint: { 'line-color': '#0e7490', 'line-width': 3.5, 'line-dasharray': [2, 1.2], 'line-opacity': trailFade(1) } },
+      { id: 'appr-th', type: 'circle', minzoom: TRAIL_ZOOM - 1, source: 'appr', filter: ['==', ['get', 'kind'], 'trailhead'],
         paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5, 14, 8], 'circle-color': '#9a3412',
                  'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 } },
-      { id: 'wt76-halo', type: 'line', source: 'wt76', layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 14, 6], 'line-opacity': 0.75 } },
-      { id: 'wt76-line', type: 'line', source: 'wt76', filter: ['!=', ['get', 'kind'], 'reference'],
+      { id: 'wt76-halo', type: 'line', minzoom: TRAIL_ZOOM, source: 'wt76', layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 14, 6], 'line-opacity': trailFade(0.75) } },
+      { id: 'wt76-line', type: 'line', minzoom: TRAIL_ZOOM, source: 'wt76', filter: ['!=', ['get', 'kind'], 'reference'],
         layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': ['match', ['get', 'kind'], 'approach', '#dc2626', 'run', '#2563eb', '#a21caf'],
-                 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.5, 14, 3.2], 'line-opacity': 0.9 } },
-      { id: 'wt76-ref', type: 'line', source: 'wt76', filter: ['==', ['get', 'kind'], 'reference'],
+                 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.5, 14, 3.2], 'line-opacity': trailFade(0.9) } },
+      { id: 'wt76-ref', type: 'line', minzoom: TRAIL_ZOOM, source: 'wt76', filter: ['==', ['get', 'kind'], 'reference'],
         layout: { visibility: 'none', 'line-join': 'round' },
-        paint: { 'line-color': '#4b5563', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.5, 14, 3], 'line-dasharray': [1, 1.5] } },
+        paint: { 'line-color': '#4b5563', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.5, 14, 3], 'line-dasharray': [1, 1.5], 'line-opacity': trailFade(1) } },
       { id: 'wt76-label', type: 'symbol', source: 'wt76', minzoom: 13,
         layout: { visibility: 'none', 'text-field': ['get', 'tour'], 'text-font': ['Noto Sans Medium'], 'text-size': 11,
                   'symbol-placement': 'line-center', 'text-offset': [0, -0.8] },
@@ -2845,6 +2848,10 @@ function initNav() {
   const sn = $('#snapToggle');
   sn.checked = snapOn;
   sn.addEventListener('change', () => { snapOn = sn.checked; LS.set('snap', snapOn); });
+  // turning a trail layer on while zoomed out draws nothing yet, so say why
+  ['osmToggle', 'apprToggle', 'wt76Toggle'].forEach(id => $('#' + id).addEventListener('change', e => {
+    if (e.target.checked && map.getZoom() < TRAIL_ZOOM) toast('Zoom in to see the trails.');
+  }));
   loadSharedRoute();
 }
 
