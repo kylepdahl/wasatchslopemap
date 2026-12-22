@@ -943,41 +943,71 @@ function lidarSlopeRule() {
       InputRanges: lo.flatMap((l, i) => [l, hi[i]]), OutputValues: SLOPE_BANDS.map((_, i) => i + 1),
       Raster: { rasterFunction: 'Slope Degrees' } } } } };
 }
-// Our own copy of the lidar tiles (tools/build_lidar_tiles.py), served by GitHub Pages: instant.
-// Outside it we fall back to asking USGS, which renders each tile on demand (seconds).
-const LIDAR_LOCAL = { bbox: [-111.85, 40.45, -111.48, 40.72], minzoom: 12, maxzoom: 15 };
+// Our own copy of the lidar tiles, Provo Peak to Ben Lomond (tools/build_lidar_from_dem.py), served by
+// GitHub Pages. index.json lists the tiles we have: 'old' = the first png/jpg batch, 'webp' = the rest.
+const LIDAR_LOCAL = { minzoom: 12, maxzoom: 15 };
+let lidarIdx = null;
+const lidarReady = fetch('tiles/lidar/index.json').then(r => r.ok ? r.json() : null).then(j => {
+  if (!j) return;
+  lidarIdx = new Map();
+  for (const set of ['webp', 'old']) for (const z in j[set]) for (const x in j[set][z]) for (const y of j[set][z][x]) lidarIdx.set(`${z}/${x}/${y}`, set);
+}).catch(() => {});
 const LIDAR_KIND = {
-  hs: { ext: 'jpg', type: 'image/jpeg', remote: () => LIDAR_URL('jpg', { rasterFunction: 'Hillshade Multidirectional' }) },
-  slope: { ext: 'png', type: 'image/png', remote: () => LIDAR_URL('png', lidarSlopeRule()) },
+  hs: { old: 'jpg', type: 'image/jpeg', remote: () => LIDAR_URL('jpg', { rasterFunction: 'Hillshade Multidirectional' }) },
+  slope: { old: 'png', type: 'image/png', remote: () => LIDAR_URL('png', lidarSlopeRule()) },
 };
-const lonOf = (x, z) => x / 2 ** z * 360 - 180;
-const latOf = (y, z) => tileRowLat(z, y);
-function inLidarLocal(z, x, y) {
-  const b = LIDAR_LOCAL.bbox;
-  return z >= LIDAR_LOCAL.minzoom && lonOf(x + 1, z) > b[0] && lonOf(x, z) < b[2] && latOf(y, z) > b[1] && latOf(y + 1, z) < b[3];
+// path of our own tile, or null if we don't have it
+function lidarPath(kind, z, x, y) {
+  const set = lidarIdx && lidarIdx.get(`${z}/${x}/${y}`);
+  return set ? `tiles/lidar/${kind}/${z}/${x}/${y}.${set === 'old' ? LIDAR_KIND[kind].old : 'webp'}` : null;
 }
+// inside the area we built? (gaps there are flat ground, so there's no point asking USGS)
+const lidarBuilt = (z, x, y) => !!lidarIdx && z >= 12 && lidarIdx.has(`12/${x >> (z - 12)}/${y >> (z - 12)}`);
 function bbox3857(z, x, y) {
   const S = 20037508.342789244, size = 2 * S / 2 ** z, minx = -S + x * size, maxy = S - y * size;
   return [minx, maxy - size, minx + size, maxy].map(v => v.toFixed(2)).join(',');
 }
-const getBuf = async url => { const r = await fetch(url); if (!r.ok) throw new Error(r.status + ' ' + url); return r.arrayBuffer(); };
-maplibregl.addProtocol('lidar', async params => {
+const getBuf = async (url, signal) => { const r = await fetch(url, { signal }); if (!r.ok) throw new Error(r.status + ' ' + url); return r.arrayBuffer(); };
+/* Outside our own tiles USGS draws each one on request, which can take many seconds. So slope shows the
+   10 m colours at once, and the sharp tile is fetched behind the scenes and swapped in when it arrives. */
+const sharp = new Map(), sharpQ = [];
+let sharpBusy = 0, sharpV = 0, sharpTimer = null;
+function wantSharp(z, x, y) {
+  const key = `${z}/${x}/${y}`;
+  if (sharp.has(key) || sharpQ.some(q => q.key === key)) return;
+  sharpQ.push({ key, z, x, y });
+  if (sharpQ.length > 40) sharpQ.shift();   // forget places you've already moved past
+  pumpSharp();
+}
+async function pumpSharp() {
+  if (sharpBusy >= 4 || !sharpQ.length) return;
+  const { key, z, x, y } = sharpQ.pop();    // newest first: what's on screen now
+  sharpBusy++;
+  sharp.set(key, null);
+  try {
+    sharp.set(key, await getBuf(LIDAR_KIND.slope.remote().replace('{bbox-epsg-3857}', bbox3857(z, x, y)), AbortSignal.timeout ? AbortSignal.timeout(40000) : undefined));
+    if (sharp.size > 250) sharp.delete(sharp.keys().next().value);
+    if (!sharpTimer) sharpTimer = setTimeout(() => {
+      sharpTimer = null; sharpV++;
+      const src = map.getSource('lidarSlope');
+      if (src && lidarSlopeOn()) src.setTiles([`lidar://slope/{z}/{x}/{y}?v=${sharpV}`]);
+    }, 1200);
+  } catch { sharp.delete(key); }
+  sharpBusy--; pumpSharp();
+}
+maplibregl.addProtocol('lidar', async (params, ac) => {
   const [, kind, zs, xs, ys] = params.url.match(/^lidar:\/\/(\w+)\/(\d+)\/(\d+)\/(\d+)/);
-  const K = LIDAR_KIND[kind], z = +zs, x = +xs, y = +ys;
-  if (inLidarLocal(z, x, y)) try {
-    const mz = LIDAR_LOCAL.maxzoom;
-    if (z <= mz) return { data: await getBuf(`tiles/lidar/${kind}/${z}/${x}/${y}.${K.ext}`) };
-    // closer than our deepest level: cut this tile's quarter (or smaller) out of the zoom-15 tile
-    const d = z - mz, px = x >> d, py = y >> d, part = 512 >> d;
-    const bmp = await createImageBitmap(new Blob([await getBuf(`tiles/lidar/${kind}/${mz}/${px}/${py}.${K.ext}`)]));
-    const c = document.createElement('canvas'); c.width = c.height = 512;
-    const ctx = c.getContext('2d');
-    ctx.imageSmoothingEnabled = kind === 'hs';   // keep slope band edges crisp
-    ctx.drawImage(bmp, (x - (px << d)) * part, (y - (py << d)) * part, part, part, 0, 0, 512, 512);
-    const blob = await new Promise(res => c.toBlob(res, K.type, 0.85));
-    return { data: await blob.arrayBuffer() };
-  } catch (err) { /* not in our copy (yet): ask USGS below */ }
-  return { data: await getBuf(K.remote().replace('{bbox-epsg-3857}', bbox3857(z, x, y))) };
+  const K = LIDAR_KIND[kind], z = +zs, x = +xs, y = +ys, signal = ac && ac.signal;
+  await lidarReady;
+  const path = lidarPath(kind, z, x, y);   // zoom 15 is the deepest level; MapLibre stretches it closer in
+  if (path) try { return { data: await getBuf(path, signal) }; } catch (err) { if (signal && signal.aborted) throw err; }
+  if (kind === 'slope') {
+    const got = sharp.get(`${z}/${x}/${y}`);
+    if (got) return { data: got.slice(0) };
+    if (!lidarBuilt(z, x, y)) wantSharp(z, x, y);
+    return maplibregl.config.REGISTERED_PROTOCOLS.bcterrain({ url: `bcterrain://slope/${z}/${x}/${y}` });
+  }
+  return { data: await getBuf(K.remote().replace('{bbox-epsg-3857}', bbox3857(z, x, y)), signal) };
 });
 // at zoom 12+ the slope colours come from the lidar when the Lidar box is ticked
 const lidarSlopeOn = () => state.lidar && state.terr === 'slope';
@@ -1042,11 +1072,11 @@ const map = new maplibregl.Map({
         attribution: 'Elevation: <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>' },
       // USGS 3DEP lidar elevation (about 1 m where flown, which covers the Wasatch), rendered as a
       // multidirectional hillshade by USGS's own server. Public domain, no key. 512 px per 256 px tile = sharp on phones.
-      lidar: { type: 'raster', tileSize: 256, minzoom: 12, maxzoom: 18,
+      lidar: { type: 'raster', tileSize: 256, minzoom: 12, maxzoom: 15,
         tiles: ['lidar://hs/{z}/{x}/{y}'],
         attribution: 'Lidar: <a href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a>' },
       // the same lidar, turned into slope angle by USGS and coloured in our SLOPE_BANDS
-      lidarSlope: { type: 'raster', tileSize: 256, minzoom: 12, maxzoom: 18, tiles: ['lidar://slope/{z}/{x}/{y}'],
+      lidarSlope: { type: 'raster', tileSize: 256, minzoom: 12, maxzoom: 15, tiles: ['lidar://slope/{z}/{x}/{y}'],
         attribution: 'Lidar: <a href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a>' },
       demHs: { type: 'raster-dem', encoding: 'terrarium', tileSize: 512, maxzoom: 14, tiles: [DEM_TPL] },
       overlay: { type: 'raster', tileSize: 256, maxzoom: 15, tiles: [overlayUrl()] },
@@ -2624,6 +2654,7 @@ const tileRange = (b, z) => {
   return [x(b.getWest()), y(b.getNorth()), x(b.getEast()), y(b.getSouth())];
 };
 async function planOffline() {
+  await lidarReady;
   const b = map.getBounds(), z0 = Math.max(8, Math.floor(map.getZoom()) - 1);
   const src = map.getSource('alpine');
   let vt = src && src.tiles && src.tiles[0];
@@ -2639,9 +2670,12 @@ async function planOffline() {
   // our lidar tiles where we have them
   for (let z = LIDAR_LOCAL.minzoom; z <= LIDAR_LOCAL.maxzoom; z++) {
     const [x0, y0, x1, y1] = tileRange(b, z);
-    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if (inLidarLocal(z, x, y))
-      for (const k of ['hs', 'slope']) { urls.push(new URL(`tiles/lidar/${k}/${z}/${x}/${y}.${LIDAR_KIND[k].ext}`, location.href).href); kbs.push(25); }
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (const k of ['hs', 'slope']) {
+      const path = lidarPath(k, z, x, y);
+      if (path) { urls.push(new URL(path, location.href).href); kbs.push(35); }
+    }
   }
+  if (lidarIdx) { urls.push(new URL('tiles/lidar/index.json', location.href).href); kbs.push(60); }
   return { urls, mb: kbs.reduce((a, b) => a + b, 0) / 1024, sets: sets.map(s => s.name) };
 }
 async function showOffline() {

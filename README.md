@@ -8,7 +8,7 @@ A personal backcountry ski map, packaged as a single page (`index.html`) with no
   - Also OpenTopoMap, USGS topo and satellite. OpenTopoMap is faded when zoomed out, because its colouring tints all of Utah's high ground red-brown.
 - **Slope shading:** white under 20°, green 20–26°, dark green 27–29°, then orange/red/magenta/purple from 30° up.
 - **Aspect shading.**
-- **Lidar 1 m:** a sharp hillshade of USGS 3DEP lidar elevation (about 1 m, public domain), for seeing couloirs, cliff bands and gullies at zoom 12 and up. USGS renders the tiles on demand, so they take a few seconds to fill in. With Slope shading on, ticking it also switches the slope colours to 1 m lidar slope angles at zoom 12 and up (calculated by USGS). The 3D shape still uses the 10–30 m elevation tiles.
+- **Lidar 1 m:** a sharp hillshade of USGS 3DEP lidar elevation (about 1 m, public domain), for seeing couloirs, cliff bands and gullies at zoom 12 and up. Tiles for the Wasatch are our own copy and load fast; elsewhere USGS renders them on demand, which can take several seconds. With Slope shading on, ticking it also switches the slope colours to 1 m lidar slope angles at zoom 12 and up . The 3D shape still uses the 10–30 m elevation tiles.
 - **Utah Avalanche Center danger by slope:**
   - Zone polygons and overall danger load live from api.avalanche.org.
   - You enter each day's danger rose (the 24-cell "pyramid") in the Forecast panel.
@@ -52,7 +52,7 @@ Then open http://localhost:8765. `serve.py` tells the browser not to cache, so a
 
 - **Slope, aspect and danger tiles** are made on background threads (Web Workers), so panning stays smooth while they're made.
 - **Service worker (`sw.js`):** keeps the app and every map tile you've viewed on your device (up to about 6,000 tiles). Reopening is fast, and places you've looked at still show with poor or no signal. The page and data files always check for a newer version first, but fall back to the saved copy after 3 s.
-- **Our own lidar tiles:** `tiles/lidar/` holds the Central Wasatch lidar relief and slope tiles, which GitHub Pages serves instantly. Outside that area the map asks USGS, which takes seconds per tile. Rebuild or extend them with `python3 tools/build_lidar_tiles.py`.
+- **Our own lidar tiles:** `tiles/lidar/` holds lidar relief and slope tiles from Provo Peak to Ben Lomond, built from USGS's raw 1 m elevation files with `tools/build_lidar_from_dem.py` (the first Central Wasatch batch came from `tools/build_lidar_tiles.py`). Flat ground is left out. Outside them, slope shows the 10 m colours at once and swaps in the sharp ones when USGS answers.
 - **Phones** start in flat 2D (tilted 3D loads far more tiles) and draw at most 2 pixels per point.
 
 ## On your phone
